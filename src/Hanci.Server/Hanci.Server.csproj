@@ -18,4 +18,8 @@
     <UserSecretsId>188423db-d448-4197-b3e0-291cf2bba707</UserSecretsId>
   </PropertyGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Hanci.Tests" />
+  </ItemGroup>
+
 </Project>

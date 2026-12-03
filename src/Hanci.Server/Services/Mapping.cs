@@ -20,11 +20,13 @@ public static class Mapping
             paidQuantities?.GetValueOrDefault(i.Id) ?? 0, i.CreatedAt, i.Reason)).ToList(),
         c.Discounts.OrderBy(d => d.CreatedAt).Select(d => new DiscountDto(d.Id, (DiscountTypeDto)d.Type, d.Value, d.Amount, d.Reason)).ToList(),
         c.Payments.OrderBy(p => p.CreatedAt).Select(p => new PaymentDto(
-            p.Id, p.PaymentMethod?.Name ?? "", p.Amount, p.ChangeAmount, p.Status == PaymentStatus.Voided, p.CreatedAt)).ToList(),
-        c.OrderType == OrderType.DineIn && c.CustomerName is null ? null : new DeliveryDto(
+            p.Id, p.PaymentMethod?.Name ?? "", p.Amount, p.ChangeAmount, p.Status == PaymentStatus.Voided, p.CreatedAt,
+            p.TipAmount, (PaymentKindDto)(p.PaymentMethod?.Kind ?? PaymentKind.Other))).ToList(),
+        c.OrderType == OrderType.DineIn && c.CustomerName is null && c.CustomerId is null ? null : new DeliveryDto(
             c.CustomerId, c.CustomerName, c.CustomerPhone, c.DeliveryAddress, c.DeliveryDirections,
             c.PlannedPaymentMethodId, c.PlannedPaymentMethod?.Name, c.ChangeFor,
-            c.DispatchedAt, c.Courier?.FullName, c.Customer?.OrderCount ?? 0));
+            c.DispatchedAt, c.Courier?.FullName, c.Customer?.OrderCount ?? 0,
+            c.Customer?.LoyaltyPoints ?? 0, c.Customer?.AccountBalance ?? 0, c.Customer?.CreditLimit ?? 0, c.Customer?.ConsentAt is not null));
 
     public static CustomerDto ToDto(this Customer c) =>
         new(c.Id, c.Name, c.Phone, c.Address, c.Directions, c.Note, c.OrderCount, c.LastOrderAt);

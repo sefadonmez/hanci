@@ -46,6 +46,24 @@ public static class Endpoints
 
         api.MapPost("/auth/login", (LoginRequest r, AuthService a, CancellationToken ct) => a.LoginAsync(r, ct));
 
+        // Mesai giriş/çıkış: giriş ekranından PIN ile (programa giriş gerekmez)
+        api.MapPost("/shifts/clock", (ShiftClockRequest r, ShiftService s, CancellationToken ct) => s.ClockAsync(r, ct));
+
+        // Caller ID: santral / cihaz numarayı buraya bildirir. Gizli anahtar gerekir (Ayarlar > Caller ID anahtarı).
+        // Basit cihazlar için GET de kabul edilir: /api/calls/incoming?key=...&phone=05321234567&line=1
+        api.MapGet("/calls/incoming", async (string? key, string? phone, string? line, string? source, CallerIdService s, CancellationToken ct) =>
+        {
+            await s.EnsureKeyAsync(key, ct);
+            var call = await s.RegisterAsync(new IncomingCallRequest(phone, line, source ?? "Santral"), ct);
+            return Results.Ok(new { call.CallId, call.PhoneText, Customer = call.Customer?.Name });
+        });
+        api.MapPost("/calls/incoming", async (string? key, IncomingCallRequest r, CallerIdService s, CancellationToken ct) =>
+        {
+            await s.EnsureKeyAsync(key, ct);
+            var call = await s.RegisterAsync(r with { Source = r.Source ?? "Santral" }, ct);
+            return Results.Ok(new { call.CallId, call.PhoneText, Customer = call.Customer?.Name });
+        });
+
         // ── Giriş gerektirenler ──────────────────────────────────
         var secured = api.MapGroup("").RequireAuthorization();
 
@@ -84,6 +102,47 @@ public static class Endpoints
         checks.MapPost("/{id:guid}/payments/{paymentId:guid}/void", (Guid id, Guid paymentId, ApprovalRequest r, CheckService s, CancellationToken ct) => s.VoidPaymentAsync(id, paymentId, r, ct));
         checks.MapPost("/{id:guid}/close", (Guid id, CheckService s, CancellationToken ct) => s.CloseAsync(id, ct));
         checks.MapPost("/{id:guid}/print-bill", (Guid id, CheckService s, ReceiptPrinter p, CancellationToken ct) => s.PrintBillAsync(id, p, ct));
+        checks.MapPost("/{id:guid}/repeat", (Guid id, RepeatOrderRequest r, CheckService s, CancellationToken ct) => s.RepeatAsync(id, r, ct));
+
+        // Müşteri: son siparişler, cari hesap (veresiye), puan
+        var customers = secured.MapGroup("/customers");
+        customers.MapGet("/{id:guid}/recent-orders", (Guid id, CallerIdService s, CancellationToken ct) => s.RecentOrdersAsync(id, 10, ct))
+            .RequireAuthorization(Permissions.TakeOrder);
+        customers.MapGet("/{id:guid}/account", (Guid id, CustomerAccountService s, CancellationToken ct) => s.GetAsync(id, ct))
+            .RequireAuthorization(Permissions.TakePayment);
+        customers.MapGet("/debtors", (CustomerAccountService s, CancellationToken ct) => s.DebtorsAsync(ct))
+            .RequireAuthorization(Permissions.TakePayment);
+        customers.MapPost("/{id:guid}/collect", (Guid id, CollectionRequest r, CustomerAccountService s, CancellationToken ct) => s.CollectAsync(id, r, ct));
+        customers.MapPost("/{id:guid}/credit-limit", (Guid id, CreditLimitRequest r, CustomerAccountService s, CancellationToken ct) => s.SetCreditLimitAsync(id, r, ct));
+        customers.MapPost("/{id:guid}/adjust", (Guid id, AccountAdjustmentRequest r, CustomerAccountService s, CancellationToken ct) => s.AdjustAsync(id, r, ct));
+
+        // Gelen aramalar (Caller ID)
+        var calls = secured.MapGroup("/calls").RequireAuthorization(Permissions.TakeOrder);
+        calls.MapPost("", (IncomingCallRequest r, CallerIdService s, CancellationToken ct) => s.RegisterAsync(r with { Source = r.Source ?? "Elle" }, ct));
+        calls.MapGet("", (bool? missed, CallerIdService s, CancellationToken ct) => s.ListAsync(missed == true, ct));
+        calls.MapPost("/{id:guid}/link", async (Guid id, LinkCallRequest r, CallerIdService s, CancellationToken ct) => { await s.LinkAsync(id, r, ct); return Results.NoContent(); });
+        calls.MapPost("/{id:guid}/handled", async (Guid id, CallerIdService s, CancellationToken ct) => { await s.HandleAsync(id, ct); return Results.NoContent(); });
+
+        // Mutfak ekranı
+        var kitchen = secured.MapGroup("/kitchen").RequireAuthorization(Permissions.TakeOrder);
+        kitchen.MapGet("/stations", (KitchenService s, CancellationToken ct) => s.StationsAsync(ct));
+        kitchen.MapGet("/tickets", (string? stations, bool? ready, KitchenService s, CancellationToken ct) =>
+            s.TicketsAsync((stations ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(x => Guid.TryParse(x, out var g) ? g : Guid.Empty)
+                .Where(g => g != Guid.Empty).ToList(), ready == true, ct));
+        kitchen.MapPost("/tickets/{id:guid}/ready", async (Guid id, KitchenService s, CancellationToken ct) => { await s.ReadyAsync(id, ct); return Results.NoContent(); });
+        kitchen.MapPost("/tickets/{id:guid}/recall", async (Guid id, KitchenService s, CancellationToken ct) => { await s.RecallAsync(id, ct); return Results.NoContent(); });
+
+        // Rezervasyon (garson görebilir; ekleme/değiştirme yetki ister)
+        var reservations = secured.MapGroup("/reservations").RequireAuthorization(Permissions.TakeOrder);
+        reservations.MapGet("", (DateOnly from, DateOnly to, ReservationService s, CancellationToken ct) => s.ListAsync(from, to, ct));
+        reservations.MapPost("", (SaveReservationRequest r, ReservationService s, CancellationToken ct) => s.SaveAsync(r, ct));
+        reservations.MapPost("/{id:guid}/status", async (Guid id, ReservationStatusRequest r, ReservationService s, CancellationToken ct) =>
+        { await s.SetStatusAsync(id, r, ct); return Results.NoContent(); });
+
+        // Mesai
+        secured.MapGet("/shifts/open", (ShiftService s, CancellationToken ct) => s.OpenAsync(ct)).RequireAuthorization(Permissions.ViewReports);
+        secured.MapPost("/shifts/{userId:guid}/close", async (Guid userId, ShiftService s, CancellationToken ct) => { await s.CloseForAsync(userId, ct); return Results.NoContent(); })
+            .RequireAuthorization(Permissions.ManageUsers);
 
         // Tükendi (garson da işaretleyebilir)
         secured.MapPost("/products/{id:guid}/sold-out", (Guid id, bool value, AdminService s, CancellationToken ct) => s.SetSoldOutAsync(id, value, ct))
@@ -96,6 +155,8 @@ public static class Endpoints
         cash.MapGet("/sessions/mine", (CashService s, CancellationToken ct) => s.GetMySessionSummaryAsync(ct));
         cash.MapPost("/sessions/mine/close", (CloseSessionRequest r, CashService s, CancellationToken ct) => s.CloseSessionAsync(r, ct));
         cash.MapPost("/movements", async (CashMovementRequest r, CashService s, CancellationToken ct) => { await s.AddMovementAsync(r, ct); return Results.NoContent(); });
+        cash.MapGet("/movements", (CashService s, CancellationToken ct) => s.TodayMovementsAsync(ct));
+        cash.MapPost("/drawer", async (CashService s, ReceiptPrinter p, CancellationToken ct) => { await s.OpenDrawerAsync(p, ct); return Results.NoContent(); });
         cash.MapPost("/close-day", async (CashService s, UpdateService u, CancellationToken ct) =>
         {
             var report = await s.CloseDayAsync(ct);
@@ -115,6 +176,8 @@ public static class Endpoints
         });
         reports.MapGet("/range", (DateOnly from, DateOnly to, ReportService s, CancellationToken ct) => s.RangeReportAsync(from, to, ct));
         reports.MapGet("/audit", (DateOnly from, DateOnly to, string? action, ReportService s, CancellationToken ct) => s.AuditAsync(from, to, action, ct));
+        reports.MapGet("/staff", (DateOnly from, DateOnly to, ReportService s, CancellationToken ct) => s.StaffReportAsync(from, to, ct));
+        reports.MapGet("/insights", (DateOnly from, DateOnly to, ReportService s, CancellationToken ct) => s.InsightAsync(from, to, ct));
 
         MapAdmin(secured.MapGroup("/admin"));
     }
@@ -134,6 +197,8 @@ public static class Endpoints
         menu.MapDelete("/products/{id:guid}", async (Guid id, AdminService s, CancellationToken ct) => new MessageDto(await s.DeleteProductAsync(id, ct)));
         menu.MapDelete("/modifier-groups/{id:guid}", async (Guid id, AdminService s, CancellationToken ct) => new MessageDto(await s.DeleteModifierGroupAsync(id, ct)));
         menu.MapDelete("/price-lists/{id:guid}", async (Guid id, AdminService s, CancellationToken ct) => new MessageDto(await s.DeletePriceListAsync(id, ct)));
+        menu.MapPost("/menu/bulk-price", (BulkPriceRequest r, MenuToolsService s, CancellationToken ct) => s.BulkPriceAsync(r, ct));
+        menu.MapPost("/menu/import", (MenuImportRequest r, MenuToolsService s, CancellationToken ct) => s.ImportAsync(r, ct));
 
         var settings = admin.MapGroup("").RequireAuthorization(Permissions.ManageSettings);
         settings.MapGet("/areas", (AdminService s, CancellationToken ct) => s.AreasAsync(ct));
@@ -159,6 +224,7 @@ public static class Endpoints
         settings.MapGet("/customers", (string? q, AdminService s, CancellationToken ct) => s.CustomersAsync(q, ct));
         settings.MapPost("/customers", (AdminCustomer d, AdminService s, CancellationToken ct) => s.SaveCustomerAsync(d, ct));
         settings.MapDelete("/customers/{id:guid}", async (Guid id, AdminService s, CancellationToken ct) => new MessageDto(await s.DeleteCustomerAsync(id, ct)));
+        settings.MapPost("/customers/{id:guid}/forget", async (Guid id, ForgetCustomerRequest r, AdminService s, CancellationToken ct) => new MessageDto(await s.ForgetCustomerAsync(id, r, ct)));
         settings.MapDelete("/payment-methods/{id:guid}", async (Guid id, AdminService s, CancellationToken ct) => new MessageDto(await s.DeletePaymentMethodAsync(id, ct)));
         settings.MapGet("/settings", async (SettingsService s, CancellationToken ct) => new SettingsDto(await s.GetAllAsync(ct)));
         settings.MapPost("/settings", async (SettingsDto d, SettingsService s, HanciDbContext db, AuditService audit, CancellationToken ct) =>
@@ -173,7 +239,7 @@ public static class Endpoints
         { await s.ReprintTicketAsync(id, ct); q.Signal(); return Results.NoContent(); });
         settings.MapPost("/tickets/{id:guid}/dismiss", async (Guid id, AdminService s, CancellationToken ct) => { await s.DismissTicketAsync(id, ct); return Results.NoContent(); });
         settings.MapPost("/backup", (BackupService b, CancellationToken ct) => b.RunAsync(ct));
-        settings.MapGet("/backup", (BackupService b) => new { b.LastBackup, b.LastError });
+        settings.MapGet("/backup", (BackupService b, CancellationToken ct) => b.GetStatusAsync(ct));
 
         // Güncelleme (Ana PC)
         settings.MapGet("/update", (UpdateService u, CancellationToken ct) => u.GetStatusAsync(ct));

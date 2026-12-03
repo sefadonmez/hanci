@@ -25,6 +25,43 @@ public sealed partial class ReportsViewModel(ShellViewModel shell) : PageViewMod
     [ObservableProperty] public partial DateTime RangeFrom { get; set; } = DateTime.Today.AddDays(-6);
     [ObservableProperty] public partial DateTime RangeTo { get; set; } = DateTime.Today;
     [ObservableProperty] public partial string AuditFilter { get; set; } = "";
+    [ObservableProperty] public partial StaffReportDto? StaffReport { get; set; }
+    [ObservableProperty] public partial InsightReportDto? Insight { get; set; }
+    [ObservableProperty] public partial string? InsightCompare { get; set; }
+    public ObservableCollection<OpenShiftDto> OpenShifts { get; } = [];
+    public bool CanCloseShifts => Session.Can(Permissions.ManageUsers);
+
+    /// <summary>Personel: satış, adisyon, bahşiş, mesai saati, prim. Şu an mesaide olanlar da gösterilir.</summary>
+    [RelayCommand]
+    private Task LoadStaffAsync() => Shell.RunAsync(async () =>
+    {
+        StaffReport = await Api.GetAsync<StaffReportDto>($"/api/reports/staff?from={RangeFrom:yyyy-MM-dd}&to={RangeTo:yyyy-MM-dd}");
+        OpenShifts.Clear();
+        foreach (var s in await Api.GetAsync<List<OpenShiftDto>>("/api/shifts/open")) OpenShifts.Add(s);
+    });
+
+    /// <summary>Mesaisini kapatmayı unutanın mesaisini yönetici kapatır.</summary>
+    [RelayCommand]
+    private async Task CloseShiftAsync(OpenShiftDto shift)
+    {
+        if (!await Shell.ConfirmAsync("Mesai Kapat", $"{shift.FullName} için {shift.StartedAt.ToLocalTime():dd.MM HH:mm}'de başlayan mesai şimdi kapatılsın mı?")) return;
+        await Shell.RunAsync(async () =>
+        {
+            await Api.PostAsync($"/api/shifts/{shift.UserId}/close");
+            await LoadStaffAsync();
+        });
+    }
+
+    /// <summary>Yoğunluk ve karşılaştırma: saat / gün / sipariş türü, az satan ve hiç satmayan ürünler, önceki dönem.</summary>
+    [RelayCommand]
+    private Task LoadInsightAsync() => Shell.RunAsync(async () =>
+    {
+        var r = Insight = await Api.GetAsync<InsightReportDto>($"/api/reports/insights?from={RangeFrom:yyyy-MM-dd}&to={RangeTo:yyyy-MM-dd}");
+        static string Change(decimal now, decimal before) => before == 0 ? "" : $" ({(now - before) / before * 100:+0;-0;0}%)";
+        InsightCompare = $"Net satış {r.NetSales:N2} ₺{Change(r.NetSales, r.PreviousNetSales)} · önceki dönem {r.PreviousNetSales:N2} ₺\n" +
+                         $"Adisyon {r.CheckCount}{Change(r.CheckCount, r.PreviousCheckCount)} · önceki {r.PreviousCheckCount}\n" +
+                         $"Ortalama hesap {r.AverageCheck:N2} ₺{Change(r.AverageCheck, r.PreviousAverageCheck)} · önceki {r.PreviousAverageCheck:N2} ₺";
+    });
 
     public List<Choice> AuditFilters { get; } =
     [

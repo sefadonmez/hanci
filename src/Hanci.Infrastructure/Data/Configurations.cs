@@ -177,6 +177,9 @@ class KitchenTicketConfig : IEntityTypeConfiguration<KitchenTicket>
         e.HasOne(x => x.Check).WithMany().HasForeignKey(x => x.CheckId).OnDelete(DeleteBehavior.Restrict);
         e.HasOne(x => x.Station).WithMany().HasForeignKey(x => x.StationId).OnDelete(DeleteBehavior.Restrict);
         e.HasOne(x => x.CreatedBy).WithMany().HasForeignKey(x => x.CreatedById).OnDelete(DeleteBehavior.Restrict);
+        e.HasOne<User>().WithMany().HasForeignKey(x => x.ReadyById).OnDelete(DeleteBehavior.Restrict);
+        // Mutfak ekranı: hazır olmayan fişler hızlı bulunsun
+        e.HasIndex(x => x.CreatedAt).HasFilter("ready_at IS NULL").HasDatabaseName("ix_kitchen_tickets_waiting");
         e.HasMany(x => x.Lines).WithOne().HasForeignKey(x => x.TicketId).OnDelete(DeleteBehavior.Cascade);
         // Yazdırma kuyruğu: bekleyen fişler hızlı bulunsun
         e.HasIndex(x => x.PrintStatus).HasFilter("print_status <> 1");
@@ -277,6 +280,7 @@ class PaymentConfig : IEntityTypeConfiguration<Payment>
     public void Configure(EntityTypeBuilder<Payment> e)
     {
         e.Property(x => x.VoidReason).HasMaxLength(500);
+        e.ToTable(t => t.HasCheckConstraint("ck_payments_tip", "tip_amount >= 0"));
         e.HasOne(x => x.PaymentMethod).WithMany().HasForeignKey(x => x.PaymentMethodId).OnDelete(DeleteBehavior.Restrict);
         e.HasOne(x => x.CashSession).WithMany().HasForeignKey(x => x.CashSessionId).OnDelete(DeleteBehavior.Restrict);
         e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
@@ -407,5 +411,65 @@ class CustomerConfig : IEntityTypeConfiguration<Customer>
         e.Property(x => x.Directions).HasMaxLength(500);
         e.Property(x => x.Note).HasMaxLength(500);
         e.HasIndex(x => x.Phone).IsUnique().HasFilter("deleted_at IS NULL");
+        e.Property(x => x.RowVersion).IsRowVersion();
+    }
+}
+
+class CustomerTransactionConfig : IEntityTypeConfiguration<CustomerTransaction>
+{
+    public void Configure(EntityTypeBuilder<CustomerTransaction> e)
+    {
+        e.Property(x => x.Note).HasMaxLength(500);
+        e.HasOne(x => x.Customer).WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        e.HasOne<Check>().WithMany().HasForeignKey(x => x.CheckId).OnDelete(DeleteBehavior.Restrict);
+        e.HasOne<Payment>().WithMany().HasForeignKey(x => x.PaymentId).OnDelete(DeleteBehavior.Restrict);
+        e.HasOne<CashSession>().WithMany().HasForeignKey(x => x.CashSessionId).OnDelete(DeleteBehavior.Restrict);
+        e.HasOne<PaymentMethod>().WithMany().HasForeignKey(x => x.PaymentMethodId).OnDelete(DeleteBehavior.Restrict);
+        e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+        e.HasIndex(x => new { x.CustomerId, x.CreatedAt });
+    }
+}
+
+class CallLogConfig : IEntityTypeConfiguration<CallLog>
+{
+    public void Configure(EntityTypeBuilder<CallLog> e)
+    {
+        e.Property(x => x.Phone).HasMaxLength(20);
+        e.Property(x => x.Source).HasMaxLength(100);
+        e.Property(x => x.Line).HasMaxLength(20);
+        e.HasOne(x => x.Customer).WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.SetNull);
+        e.HasOne<Check>().WithMany().HasForeignKey(x => x.CheckId).OnDelete(DeleteBehavior.SetNull);
+        e.HasOne<User>().WithMany().HasForeignKey(x => x.HandledById).OnDelete(DeleteBehavior.Restrict);
+        e.HasIndex(x => x.ReceivedAt);
+    }
+}
+
+class ReservationConfig : IEntityTypeConfiguration<Reservation>
+{
+    public void Configure(EntityTypeBuilder<Reservation> e)
+    {
+        e.Property(x => x.Phone).HasMaxLength(20);
+        e.Property(x => x.Note).HasMaxLength(500);
+        e.HasOne(x => x.Table).WithMany().HasForeignKey(x => x.TableId).OnDelete(DeleteBehavior.SetNull);
+        e.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.SetNull);
+        e.HasOne<User>().WithMany().HasForeignKey(x => x.CreatedById).OnDelete(DeleteBehavior.Restrict);
+        e.HasIndex(x => x.At);
+        e.ToTable(t =>
+        {
+            t.HasCheckConstraint("ck_reservations_guest_count", "guest_count > 0");
+            t.HasCheckConstraint("ck_reservations_duration", "duration_minutes > 0");
+        });
+    }
+}
+
+class StaffShiftConfig : IEntityTypeConfiguration<StaffShift>
+{
+    public void Configure(EntityTypeBuilder<StaffShift> e)
+    {
+        e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+        e.HasOne<Terminal>().WithMany().HasForeignKey(x => x.TerminalId).OnDelete(DeleteBehavior.SetNull);
+        // KURAL: Bir personelin aynı anda tek açık mesaisi olur.
+        e.HasIndex(x => x.UserId).IsUnique().HasFilter("ended_at IS NULL").HasDatabaseName("ux_staff_shifts_one_open_per_user");
+        e.HasIndex(x => x.StartedAt);
     }
 }

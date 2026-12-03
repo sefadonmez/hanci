@@ -100,5 +100,8 @@ public sealed partial class FloorViewModel : PageViewModel
     [RelayCommand] private Task CashAsync() => Shell.NavigateAsync(new CashViewModel(Shell));
     [RelayCommand] private Task ReportsAsync() => Shell.NavigateAsync(new ReportsViewModel(Shell));
     [RelayCommand] private Task AdminAsync() => Shell.NavigateAsync(new AdminViewModel(Shell));
+    [RelayCommand] private Task ReservationsAsync() => Shell.NavigateAsync(new ReservationsViewModel(Shell));
+    [RelayCommand] private Task CallsAsync() => Shell.NavigateAsync(new CallsViewModel(Shell));
+    [RelayCommand] private Task KitchenAsync() => Shell.NavigateAsync(new KitchenViewModel(Shell));
     [RelayCommand] private Task LogoutAsync() => Shell.LogoutAsync();
 }

@@ -6,6 +6,8 @@
         <Button Content="⚙  Sunucu / cihaz ayarı" Command="{Binding ChangeServerCommand}"
                 HorizontalAlignment="Left" VerticalAlignment="Bottom" Focusable="False"/>
         <TextBlock Text="{Binding Version}" Style="{StaticResource Muted}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,4,6"/>
+        <Button Content="⏱  Mesai Giriş / Çıkış" Command="{Binding ClockCommand}" HorizontalAlignment="Right" VerticalAlignment="Top" Focusable="False" MinWidth="220"
+                ToolTip="Personel işe gelince ve çıkarken PIN'ini girer; personel raporunda çalışma saati görünür"/>
 
         <Border Style="{StaticResource Card}" Padding="32,28" HorizontalAlignment="Center" VerticalAlignment="Center">
             <StackPanel Width="330">

@@ -111,6 +111,30 @@ public sealed class CashService(
         await db.SaveChangesAsync(ct);
     }
 
+    /// <summary>Çekmeceyi elle açma (para bozdurma vb.). İşlem kaydına yazılır.</summary>
+    public async Task OpenDrawerAsync(Printing.ReceiptPrinter receipts, CancellationToken ct)
+    {
+        await auth.AuthorizeAsync(Permission.CashInOut, null, ct);
+        var terminalId = user.RequireTerminal();
+        try
+        {
+            await receipts.OpenDrawerAsync(terminalId, ct);
+        }
+        catch (IOException ex)
+        {
+            throw new BusinessException($"Çekmece açılamadı: {ex.Message}");
+        }
+        audit.Log("Cash.DrawerOpened", nameof(CashSession), null);
+        await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>Açık iş gününün kasa giriş/çıkışları (gider defteri), en yeni önce.</summary>
+    public async Task<List<CashMovementDto>> TodayMovementsAsync(CancellationToken ct)
+    {
+        var day = await GetOpenDayAsync(ct);
+        return day is null ? [] : await reports.MovementsAsync(day.Id, ct);
+    }
+
     public async Task<SessionSummaryDto> GetMySessionSummaryAsync(CancellationToken ct) =>
         await reports.SessionSummaryAsync((await MySessionAsync(ct)).Id, ct);
 

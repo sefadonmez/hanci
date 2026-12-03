@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Hanci.Contracts;
@@ -27,7 +27,8 @@ public sealed partial class AdminViewModel(ShellViewModel shell, int initialTab 
     public List<Option<PrinterConnectionDto>> ConnectionOptions { get; } = [new(PrinterConnectionDto.Network, "Ağ (IP)"), new(PrinterConnectionDto.WindowsDriver, "Windows yazıcısı (USB)")];
     public List<Option<int>> PaperOptions { get; } = [new(80, "80 mm"), new(58, "58 mm")];
     public List<Option<TerminalTypeDto>> TerminalTypeOptions { get; } = [new(TerminalTypeDto.Main, "Ana PC / Kasa"), new(TerminalTypeDto.Waiter, "Garson"), new(TerminalTypeDto.KitchenDisplay, "Mutfak ekranı")];
-    public List<Option<PaymentKindDto>> PaymentKindOptions { get; } = [new(PaymentKindDto.Cash, "Nakit"), new(PaymentKindDto.Card, "Kart"), new(PaymentKindDto.MealVoucher, "Yemek kartı"), new(PaymentKindDto.Other, "Diğer")];
+    public List<Option<PaymentKindDto>> PaymentKindOptions { get; } = [new(PaymentKindDto.Cash, "Nakit"), new(PaymentKindDto.Card, "Kart"), new(PaymentKindDto.MealVoucher, "Yemek kartı"), new(PaymentKindDto.Other, "Diğer"),
+        new(PaymentKindDto.OnAccount, "Veresiye (cari)"), new(PaymentKindDto.Loyalty, "Puan")];
     public List<Option<TableShapeDto>> ShapeOptions { get; } = [new(TableShapeDto.Square, "Kare"), new(TableShapeDto.Round, "Yuvarlak"), new(TableShapeDto.Rectangle, "Dikdörtgen")];
 
     // Sekme verileri
@@ -56,6 +57,9 @@ public sealed partial class AdminViewModel(ShellViewModel shell, int initialTab 
     [ObservableProperty] public partial RoleRow? SelectedRole { get; set; }
     [ObservableProperty] public partial AreaRow? SelectedArea { get; set; }
     [ObservableProperty] public partial string? BackupStatus { get; set; }
+    [ObservableProperty] public partial string? BackupCopyStatus { get; set; }
+    [ObservableProperty] public partial bool BackupHasError { get; set; }
+    public ObservableCollection<BackupFileDto> BackupFiles { get; } = [];
 
     public ObservableCollection<Option<Guid?>> ProductFilterOptions { get; } = [];
 
@@ -192,11 +196,70 @@ public sealed partial class AdminViewModel(ShellViewModel shell, int initialTab 
     [RelayCommand] private Task SaveCustomersAsync() => Shell.RunAsync(() => SaveRowsAsync(Customers, "/api/admin/customers", r => r.ToDto()));
     [RelayCommand] private Task DeleteCustomerAsync(CustomerRow row) => DeleteRowAsync(Customers, row, "/api/admin/customers", $"\"{row.Name}\" müşterisi");
 
+    /// <summary>Veresiye (cari) ve puan hesabı: bakiye, limit, tahsilat, düzeltme, hareketler.</summary>
+    [RelayCommand]
+    private async Task OpenCustomerAccountAsync(CustomerRow row)
+    {
+        if (row.Id == Guid.Empty || row.IsDirty) { Shell.Toast("Önce müşteriyi kaydedin.", isError: true); return; }
+        await CustomerAccountDialogViewModel.ShowAsync(Shell, row.Id);
+        await Shell.RunAsync(LoadCustomersAsync);
+    }
+
+    /// <summary>KVKK "verilerimi silin": ad, telefon, adres her yerden silinir; tutarlar raporda kalır.</summary>
+    [RelayCommand]
+    private async Task ForgetCustomerAsync(CustomerRow row)
+    {
+        if (row.Id == Guid.Empty) { Customers.Remove(row); return; }
+        if (!await Shell.ConfirmAsync("KVKK: Müşteri Verisini Sil",
+                $"\"{row.Name}\" ({row.Phone}) müşterisinin adı, telefonu ve adresi müşteri kartından, geçmiş siparişlerden, rezervasyonlardan ve arama kayıtlarından silinecek.\n\n" +
+                "Satış tutarları raporlarda kalır ama kişiyle bağı kalmaz. Bu işlem GERİ ALINAMAZ.")) return;
+        var reason = await Shell.ShowAsync<string>(new TextDialogViewModel("Silme Sebebi", "Kayıt için sebep", ["Müşteri talebi", "Saklama süresi doldu"]));
+        if (reason is null) return;
+        await Shell.RunAsync(async () =>
+        {
+            var result = await Api.PostAsync<MessageDto>($"/api/admin/customers/{row.Id}/forget", new ForgetCustomerRequest(reason));
+            Customers.Remove(row);
+            Shell.Toast(result.Message);
+        });
+    }
+
     // ── Kategoriler ───────────────────────────────────────────────
 
     [RelayCommand] private Task DeleteCategoryAsync(CategoryRow row) => DeleteRowAsync(Categories, row, "/api/admin/categories", $"\"{row.Name}\" kategorisi");
 
     [RelayCommand] private void AddCategory() => Categories.Add(new CategoryRow { Name = "Yeni Kategori", SortOrder = Categories.Count });
+
+    // ── Toplu fiyat ve Excel'den menü ────────────────────────────
+
+    private async Task ReloadMenuAsync()
+    {
+        Fill(Categories, await Api.GetAsync<List<AdminCategory>>("/api/admin/categories"), CategoryRow.From);
+        Products.Clear();
+        foreach (var p in await Api.GetAsync<List<AdminProduct>>("/api/admin/products")) Products.Add(p);
+        OnPropertyChanged(nameof(FilteredProducts));
+        RebuildOptions();
+        if (SelectedProduct is { } sel && Products.FirstOrDefault(p => p.Id == sel.Id) is { } fresh) SelectedProduct = fresh;
+        else Product = null;
+    }
+
+    [RelayCommand]
+    private async Task BulkPriceAsync()
+    {
+        var dialog = new BulkPriceDialogViewModel(Shell,
+            Categories.Where(c => c.Id != Guid.Empty).Select(c => new Option<Guid?>(c.Id, c.Name)),
+            PriceLists.Where(p => p.Id != Guid.Empty).Select(p => new Option<Guid>(p.Id, p.Name + (p.IsDefault ? " (varsayılan)" : ""))),
+            ProductCategoryFilter, PriceLists.FirstOrDefault(p => p.IsDefault)?.Id);
+        if (await Shell.ShowAsync<bool?>(dialog) == true) await Shell.RunAsync(ReloadMenuAsync);
+    }
+
+    [RelayCommand]
+    private async Task ImportMenuAsync()
+    {
+        var dialog = new MenuImportDialogViewModel(Shell,
+            PriceLists.Where(p => p.Id != Guid.Empty).Select(p => new Option<Guid>(p.Id, p.Name + (p.IsDefault ? " (varsayılan)" : ""))),
+            PriceLists.FirstOrDefault(p => p.IsDefault)?.Id);
+        if (await Shell.ShowAsync<bool?>(dialog) == true) await Shell.RunAsync(ReloadMenuAsync);
+    }
     [RelayCommand] private Task SaveCategoriesAsync() => Shell.RunAsync(() => SaveRowsAsync(Categories, "/api/admin/categories", r => r.ToDto()));
 
     // ── Ürünler ───────────────────────────────────────────────────
@@ -494,6 +557,11 @@ public sealed partial class AdminViewModel(ShellViewModel shell, int initialTab 
         (SettingKeys.BackupTime, "Yedekleme saati", "SS:dd, örn. 04:00"),
         (SettingKeys.BackupKeepDays, "Yedek saklama (gün)", null),
         (SettingKeys.PgDumpPath, "pg_dump yolu", "Boşsa kurulum klasöründe aranır"),
+        (SettingKeys.BackupCopyFolder, "Yedeğin ikinci kopyası", "USB bellek, başka disk veya ağ klasörü (örn. E:\\HanciYedek). Boşsa kopyalanmaz"),
+        (SettingKeys.OpenDrawerOnCash, "Nakitte çekmeceyi aç", "1 = nakit ödeme alınınca fiş yazıcısına bağlı para çekmecesi açılır, 0 = kapalı"),
+        (SettingKeys.LoyaltyPercent, "Sadakat puanı (%)", "Harcamanın yüzde kaçı puan olur (1 puan = 1 ₺). 0 = kapalı"),
+        (SettingKeys.StaffBonusPercent, "Personel primi (%)", "Garsonun satışının yüzdesi; personel raporunda hesaplanır. 0 = yok"),
+        (SettingKeys.CallerIdKey, "Caller ID anahtarı", "Santral/cihaz bildirimi için en az 12 karakterlik gizli anahtar. Boşsa dışarıdan arama bildirimi alınmaz"),
     ];
 
     private async Task LoadSettingsAsync()
@@ -505,10 +573,25 @@ public sealed partial class AdminViewModel(ShellViewModel shell, int initialTab 
         FailedTickets.Clear();
         foreach (var t in await Api.GetAsync<List<FailedTicket>>("/api/admin/failed-tickets")) FailedTickets.Add(t);
 
-        var backup = await Api.GetAsync<BackupInfo>("/api/admin/backup");
+        await LoadBackupAsync();
+    }
+
+    private async Task LoadBackupAsync()
+    {
+        var backup = await Api.GetAsync<BackupStatusDto>("/api/admin/backup");
+        BackupHasError = backup.LastError is not null || backup.CopyError is not null
+            || backup.Last is null || DateTimeOffset.Now - backup.Last.At > TimeSpan.FromDays(2);
         BackupStatus = backup.LastError is { } err ? $"Son yedekleme HATALI: {err}"
-            : backup.LastBackup is { } b ? $"Son yedek: {b.At.ToLocalTime():dd.MM.yyyy HH:mm} ({b.SizeBytes / 1024.0 / 1024.0:N1} MB)"
-            : "Bu oturumda henüz yedek alınmadı.";
+            : backup.Last is { } b ? $"Son yedek: {b.At.ToLocalTime():dd.MM.yyyy HH:mm} ({b.SizeBytes / 1024.0 / 1024.0:N1} MB) · Klasör: {backup.Folder}"
+            : $"Henüz yedek yok. Klasör: {backup.Folder}";
+        if (backup.Last is { } last && DateTimeOffset.Now - last.At > TimeSpan.FromDays(2) && backup.LastError is null)
+            BackupStatus += $"\n⚠ Son yedek {(int)(DateTimeOffset.Now - last.At).TotalDays} gün önce alınmış. Ana PC gece kapalı kalıyorsa \"Şimdi Yedekle\"ye basın.";
+        BackupCopyStatus = backup.CopyFolder is null ? "İkinci kopya kapalı (aşağıdaki ayarlardan USB / ikinci disk klasörü girin)."
+            : backup.CopyError is { } ce ? $"İkinci kopya HATALI ({backup.CopyFolder}): {ce}"
+            : backup.LastCopyAt is { } at ? $"İkinci kopya: {backup.CopyFolder} · son kopya {at.ToLocalTime():dd.MM.yyyy HH:mm}"
+            : $"İkinci kopya: {backup.CopyFolder} (sonraki yedekte kopyalanacak)";
+        BackupFiles.Clear();
+        foreach (var f in backup.Recent) BackupFiles.Add(f);
     }
 
     [RelayCommand]
@@ -523,8 +606,8 @@ public sealed partial class AdminViewModel(ShellViewModel shell, int initialTab 
     private Task BackupNowAsync() => Shell.RunAsync(async () =>
     {
         var result = await Api.PostAsync<BackupResultDto>("/api/admin/backup");
-        BackupStatus = $"Yedek alındı: {result.File}";
-        Shell.Toast("Yedek alındı.");
+        await LoadBackupAsync();
+        Shell.Toast($"Yedek alındı: {System.IO.Path.GetFileName(result.File)}");
     });
 
     [RelayCommand]

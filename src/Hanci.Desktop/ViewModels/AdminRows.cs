@@ -99,14 +99,16 @@ public sealed partial class StationRow : EditableRow
     [ObservableProperty] public partial string Name { get; set; } = "";
     [ObservableProperty] public partial Guid? PrinterId { get; set; }
     [ObservableProperty] public partial bool IsActive { get; set; } = true;
+    /// <summary>Fişler mutfak ekranında da görünür (yazıcı yoksa sadece ekranda).</summary>
+    [ObservableProperty] public partial bool UsesKitchenDisplay { get; set; }
 
     public static StationRow From(AdminStation s)
     {
-        var r = new StationRow { Id = s.Id, Name = s.Name, PrinterId = s.PrinterId, IsActive = s.IsActive };
+        var r = new StationRow { Id = s.Id, Name = s.Name, PrinterId = s.PrinterId, IsActive = s.IsActive, UsesKitchenDisplay = s.UsesKitchenDisplay };
         r.MarkClean();
         return r;
     }
-    public AdminStation ToDto() => new(Id, Name, PrinterId, IsActive);
+    public AdminStation ToDto() => new(Id, Name, PrinterId, IsActive, UsesKitchenDisplay);
 }
 
 public sealed partial class TerminalRow : EditableRow
@@ -147,14 +149,59 @@ public sealed partial class PriceListRow : EditableRow
     [ObservableProperty] public partial string Name { get; set; } = "";
     [ObservableProperty] public partial bool IsDefault { get; set; }
     [ObservableProperty] public partial bool IsActive { get; set; } = true;
+    /// <summary>Saatli liste (happy hour): "17:00" - "19:00". İkisi de boşsa saatsiz liste.</summary>
+    [ObservableProperty] public partial string StartText { get; set; } = "";
+    [ObservableProperty] public partial string EndText { get; set; } = "";
+    [ObservableProperty] public partial bool D0 { get; set; }
+    [ObservableProperty] public partial bool D1 { get; set; }
+    [ObservableProperty] public partial bool D2 { get; set; }
+    [ObservableProperty] public partial bool D3 { get; set; }
+    [ObservableProperty] public partial bool D4 { get; set; }
+    [ObservableProperty] public partial bool D5 { get; set; }
+    [ObservableProperty] public partial bool D6 { get; set; }
+
+    public string ScheduleText => TryTime(StartText, out var f) && TryTime(EndText, out var t) && f is { } ff && t is { } tt
+        ? PriceSchedule.Describe(ff, tt, Days) : "";
+
+    private int Days => (D0 ? 1 : 0) | (D1 ? 2 : 0) | (D2 ? 4 : 0) | (D3 ? 8 : 0) | (D4 ? 16 : 0) | (D5 ? 32 : 0) | (D6 ? 64 : 0);
+
+    private static bool TryTime(string s, out TimeOnly? value)
+    {
+        value = null;
+        if (string.IsNullOrWhiteSpace(s)) return true;
+        var text = s.Trim().Replace('.', ':');
+        if (text.Length <= 2 && int.TryParse(text, out var h) && h is >= 0 and < 24) { value = new TimeOnly(h, 0); return true; }
+        if (TimeOnly.TryParseExact(text, ["H:mm", "HH:mm"], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var t)) { value = t; return true; }
+        return false;
+    }
+
+    protected override void OnPropertyChanged(PropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (e.PropertyName is nameof(StartText) or nameof(EndText) or [ 'D', _ ]) base.OnPropertyChanged(new PropertyChangedEventArgs(nameof(ScheduleText)));
+    }
 
     public static PriceListRow From(AdminPriceList p)
     {
-        var r = new PriceListRow { Id = p.Id, Name = p.Name, IsDefault = p.IsDefault, IsActive = p.IsActive };
+        var r = new PriceListRow
+        {
+            Id = p.Id, Name = p.Name, IsDefault = p.IsDefault, IsActive = p.IsActive,
+            StartText = p.ActiveFrom?.ToString("HH:mm") ?? "", EndText = p.ActiveTo?.ToString("HH:mm") ?? "",
+            D0 = (p.ActiveDays & 1) != 0, D1 = (p.ActiveDays & 2) != 0, D2 = (p.ActiveDays & 4) != 0, D3 = (p.ActiveDays & 8) != 0,
+            D4 = (p.ActiveDays & 16) != 0, D5 = (p.ActiveDays & 32) != 0, D6 = (p.ActiveDays & 64) != 0,
+        };
         r.MarkClean();
         return r;
     }
-    public AdminPriceList ToDto() => new(Id, Name, IsDefault, IsActive);
+
+    public AdminPriceList ToDto()
+    {
+        if (!TryTime(StartText, out var f) || !TryTime(EndText, out var t))
+            throw new Services.ApiException($"\"{Name}\": saat SS:dd biçiminde yazılmalı (örn. 17:00).", System.Net.HttpStatusCode.BadRequest);
+        if ((f is null) != (t is null))
+            throw new Services.ApiException($"\"{Name}\": saatli liste için başlangıç ve bitiş saatinin ikisi de yazılmalı.", System.Net.HttpStatusCode.BadRequest);
+        return new(Id, Name, IsDefault, IsActive, f, t, f is null ? 0 : Days);
+    }
 }
 
 public sealed partial class UserRow : EditableRow
@@ -283,7 +330,7 @@ public sealed partial class ProductEditor : ObservableObject
 }
 
 public sealed record FailedTicket(Guid Id, string Station, int CheckNo, DateTimeOffset CreatedAt, string? Error);
-public sealed record BackupInfo(BackupResultDto? LastBackup, string? LastError);
+// Yedek durumu: Hanci.Contracts.BackupStatusDto
 public sealed record BackupResultDto(string File, long SizeBytes, DateTimeOffset At);
 
 /// <summary>Ayar satırı (anahtar → Türkçe etiket).</summary>
@@ -304,9 +351,14 @@ public sealed partial class CustomerRow : EditableRow
     [ObservableProperty] public partial string? Address { get; set; }
     [ObservableProperty] public partial string? Directions { get; set; }
     [ObservableProperty] public partial string? Note { get; set; }
+    /// <summary>KVKK: kişisel verilerin işlenmesine onay alındı.</summary>
+    [ObservableProperty] public partial bool HasConsent { get; set; }
     public int OrderCount { get; init; }
     public decimal TotalSpent { get; init; }
     public DateTimeOffset? LastOrderAt { get; init; }
+    public decimal AccountBalance { get; set; }
+    public decimal CreditLimit { get; set; }
+    public decimal LoyaltyPoints { get; set; }
 
     public static CustomerRow From(AdminCustomer c)
     {
@@ -315,9 +367,11 @@ public sealed partial class CustomerRow : EditableRow
             Id = c.Id, Name = c.Name, Phone = c.Phone.Length == 10 ? "0" + c.Phone : c.Phone,
             Address = c.Address, Directions = c.Directions, Note = c.Note,
             OrderCount = c.OrderCount, TotalSpent = c.TotalSpent, LastOrderAt = c.LastOrderAt,
+            AccountBalance = c.AccountBalance, CreditLimit = c.CreditLimit, LoyaltyPoints = c.LoyaltyPoints, HasConsent = c.ConsentAt is not null,
         };
         r.MarkClean();
         return r;
     }
-    public AdminCustomer ToDto() => new(Id, Name, Phone, Address, Directions, Note, 0, 0, null);
+    public AdminCustomer ToDto() => new(Id, Name, Phone, Address, Directions, Note, 0, 0, null,
+        ConsentAt: HasConsent ? DateTimeOffset.UtcNow : null);
 }

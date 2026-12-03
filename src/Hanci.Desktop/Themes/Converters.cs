@@ -100,3 +100,10 @@ public sealed class LocalTimeConverter : IValueConverter
     };
     public object ConvertBack(object? value, Type t, object? p, CultureInfo c) => throw new NotSupportedException();
 }
+
+/// <summary>true ↔ false (iki seçenekli radyo düğmeleri için).</summary>
+public sealed class InvertBoolConverter : IValueConverter
+{
+    public object Convert(object? value, Type t, object? p, CultureInfo c) => value is not true;
+    public object ConvertBack(object? value, Type t, object? p, CultureInfo c) => value is not true;
+}

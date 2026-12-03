@@ -22,7 +22,10 @@ public sealed class CheckService(
     CashService cash,
     KeyedLock locks,
     PrintQueue printQueue,
-    Notifier notifier)
+    Notifier notifier,
+    CustomerAccountService accounts,
+    ReceiptPrinter receipts,
+    ILogger<CheckService> logger)
 {
     private const decimal Tolerance = 0.005m;
 
@@ -73,8 +76,10 @@ public sealed class CheckService(
     private async Task<CheckDto> CommitAsync(Check check, CancellationToken ct, bool tablesChanged = true)
     {
         CheckCalculator.Recalculate(check, await settings.GetPricingAsync(ct));
+        var kitchen = db.ChangeTracker.Entries<KitchenTicket>().Any(e => e.State == EntityState.Added);
         await db.SaveChangesAsync(ct);
         await notifier.CheckChangedAsync(check.Id, tablesChanged);
+        if (kitchen) await notifier.KitchenChangedAsync();
         return check.ToDto(await PaidQuantitiesAsync(check.Id, ct));
     }
 
@@ -146,6 +151,8 @@ public sealed class CheckService(
             .Where(p => productIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, ct);
         var categories = await db.Categories.AsNoTracking().ToDictionaryAsync(c => c.Id, ct);
         var defaultPriceListId = await db.PriceLists.Where(p => p.IsDefault).Select(p => p.Id).FirstOrDefaultAsync(ct);
+        var schedules = await FloorMenuService.SchedulesAsync(db, ct);
+        var now = DateTime.Now;
 
         foreach (var ni in request.Items)
         {
@@ -155,8 +162,9 @@ public sealed class CheckService(
 
             var portion = product.Portions.FirstOrDefault(p => p.Id == ni.PortionId && p.IsActive)
                 ?? throw new BusinessException($"{product.Name} için porsiyon bulunamadı.");
-            var price = portion.Prices.FirstOrDefault(p => p.PriceListId == check.PriceListId)
-                ?? portion.Prices.FirstOrDefault(p => p.PriceListId == defaultPriceListId)
+            // Saatli fiyat (happy hour) geçerliyse ve üründe o listenin fiyatı varsa o fiyat kullanılır.
+            var unitPrice = PriceSchedule.PriceOf(portion.Prices.ToDictionary(p => p.PriceListId, p => p.Price),
+                    check.PriceListId, defaultPriceListId, schedules, now)
                 ?? throw new BusinessException($"{product.Name} ({portion.Name}) için fiyat tanımlı değil.");
 
             var item = new CheckItem
@@ -167,7 +175,7 @@ public sealed class CheckService(
                 ProductName = product.Name,
                 PortionName = portion.Name,
                 Quantity = ni.Quantity,
-                UnitPrice = price.Price,
+                UnitPrice = unitPrice,
                 VatRate = product.VatRate,
                 Note = string.IsNullOrWhiteSpace(ni.Note) ? null : ni.Note.Trim(),
                 PreparationStationId = StationRouter.Resolve(product, categories),
@@ -181,6 +189,49 @@ public sealed class CheckService(
 
         if (request.SendNow) SendPending(check);
         return await CommitAsync(check, ct);
+    }
+
+    /// <summary>
+    /// "Aynısını tekrarla": müşterinin önceki siparişindeki ürünler bu adisyona bekleyen olarak eklenir (bugünkü fiyatlarla).
+    /// Tükenen, satıştan kalkan ürünler ve artık geçersiz seçenekler atlanır.
+    /// </summary>
+    public async Task<CheckDto> RepeatAsync(Guid checkId, RepeatOrderRequest request, CancellationToken ct)
+    {
+        var source = await db.Checks.AsNoTracking()
+            .Include(c => c.Items.Where(i => i.Status != CheckItemStatus.Cancelled)).ThenInclude(i => i.Modifiers)
+            .AsSplitQuery().FirstOrDefaultAsync(c => c.Id == request.SourceCheckId, ct) ?? throw new NotFoundException("Önceki sipariş");
+        var productIds = source.Items.Select(i => i.ProductId).Distinct().ToList();
+        var products = await db.Products.AsNoTracking()
+            .Include(p => p.Portions)
+            .Include(p => p.ModifierGroups).ThenInclude(g => g.ModifierGroup!).ThenInclude(g => g.Modifiers)
+            .AsSplitQuery().Where(p => productIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, ct);
+
+        var items = new List<NewItem>();
+        foreach (var i in source.Items.OrderBy(i => i.CreatedAt))
+        {
+            if (!products.TryGetValue(i.ProductId, out var p) || !p.IsActive || p.DeletedAt is not null || p.IsSoldOut) continue;
+            if (p.Portions.All(x => x.Id != i.PortionId || !x.IsActive)) continue;
+            var allowed = p.ModifierGroups.Where(g => g.ModifierGroup is { IsActive: true })
+                .SelectMany(g => g.ModifierGroup!.Modifiers.Where(m => m.IsActive)).Select(m => m.Id).ToHashSet();
+            items.Add(new NewItem(i.ProductId, i.PortionId, i.Quantity, i.Modifiers.Select(m => m.ModifierId).Where(allowed.Contains).ToList(), i.Note));
+        }
+        if (items.Count == 0) throw new BusinessException("Önceki siparişteki ürünlerin hiçbiri şu an satışta değil.");
+        try
+        {
+            return await AddItemsAsync(checkId, new AddItemsRequest(items, SendNow: false), ct);
+        }
+        catch (BusinessException ex) when (ex is not NotFoundException)
+        {
+            // Zorunlu seçimi değişmiş ürün varsa: kalanları tek tek eklemeyi dene
+            CheckDto? last = null;
+            foreach (var it in items)
+            {
+                try { last = await AddItemsAsync(checkId, new AddItemsRequest([it], SendNow: false), ct); }
+                catch (BusinessException) { /* bu ürün atlanır */ }
+            }
+            if (last is null) throw;
+            return last;
+        }
     }
 
     private static void ValidateAndAddModifiers(Product product, IReadOnlyList<Guid> modifierIds, CheckItem item)
@@ -470,12 +521,18 @@ public sealed class CheckService(
         return (await customers.OrderByDescending(c => c.LastOrderAt).Take(10).ToListAsync(ct)).Select(c => c.ToDto()).ToList();
     }
 
+    /// <summary>
+    /// Müşteri bilgisini değiştirir. Masada da müşteri seçilebilir (puan kazanması veya veresiye için);
+    /// masada sadece telefon zorunludur, adres istenmez.
+    /// </summary>
     public async Task<CheckDto> UpdateDeliveryAsync(Guid checkId, DeliveryInfo request, CancellationToken ct)
     {
         using var _ = await locks.AcquireAsync(checkId, ct);
         var check = await LoadAsync(checkId, ct);
         EnsureOpen(check);
-        if (check.OrderType == OrderType.DineIn) throw new BusinessException("Masa adisyonunda müşteri bilgisi tutulmaz.");
+        if (check.Payments.Any(p => p.Status == PaymentStatus.Valid && p.PaymentMethod?.Kind is PaymentKind.OnAccount or PaymentKind.Loyalty)
+            && Mapping.NormalizePhone(request.Phone) != check.CustomerPhone)
+            throw new BusinessException("Bu hesaba müşterinin puanı veya veresiyesiyle ödeme yapılmış. Müşteriyi değiştirmek için önce o ödemeyi iptal edin.");
         var info = await ValidateDeliveryAsync(check.OrderType, request, ct);
         await ApplyDeliveryAsync(check, info, isNewOrder: false, ct);
         audit.Log("Check.DeliveryUpdated", nameof(Check), check.Id, new { check.CheckNo, check.CustomerName, check.DeliveryAddress });
@@ -510,7 +567,7 @@ public sealed class CheckService(
         return await CommitAsync(check, ct);
     }
 
-    private sealed record ValidDelivery(string? Name, string? Phone, string? Address, string? Directions, Guid? PaymentMethodId, decimal? ChangeFor);
+    private sealed record ValidDelivery(string? Name, string? Phone, string? Address, string? Directions, Guid? PaymentMethodId, decimal? ChangeFor, bool? Consent);
 
     private async Task<ValidDelivery> ValidateDeliveryAsync(OrderType type, DeliveryInfo? d, CancellationToken ct)
     {
@@ -520,6 +577,7 @@ public sealed class CheckService(
         var address = Clean(d?.Address, 1000);
 
         if (phone.Length > 0 && phone.Length is < 7 or > 15) throw new BusinessException("Telefon numarası geçersiz.");
+        if (type == OrderType.DineIn && phone.Length == 0) throw new BusinessException("Masaya müşteri eklemek için telefon numarası yazın.");
         if (type == OrderType.Delivery)
         {
             if (phone.Length == 0) throw new BusinessException("Paket serviste telefon numarası zorunlu.");
@@ -529,7 +587,8 @@ public sealed class CheckService(
         if (d?.PaymentMethodId is { } pm && !await db.PaymentMethods.AnyAsync(m => m.Id == pm && m.IsActive, ct))
             throw new NotFoundException("Ödeme tipi");
         if (d?.ChangeFor is < 0) throw new BusinessException("Para üstü tutarı geçersiz.");
-        return new ValidDelivery(name, phone.Length == 0 ? null : phone, address, Clean(d?.Directions, 500), d?.PaymentMethodId, d?.ChangeFor is > 0 ? d.ChangeFor : null);
+        return new ValidDelivery(name, phone.Length == 0 ? null : phone, address, Clean(d?.Directions, 500), d?.PaymentMethodId,
+            d?.ChangeFor is > 0 ? d.ChangeFor : null, d?.Consent);
     }
 
     /// <summary>Adisyona yazar; telefon varsa müşteri kartını bulur veya açar ve güncel adresi kaydeder.</summary>
@@ -551,6 +610,7 @@ public sealed class CheckService(
             db.Customers.Add(customer);
         }
         if (d.Name is not null) customer.Name = d.Name;
+        if (d.Consent is { } consent) customer.ConsentAt = consent ? customer.ConsentAt ?? DateTimeOffset.UtcNow : null;
         if (d.Address is not null) customer.Address = d.Address;
         if (d.Directions is not null || d.Address is not null) customer.Directions = d.Directions;
         if (isNewOrder || check.CustomerId != customer.Id)
@@ -560,6 +620,7 @@ public sealed class CheckService(
         }
         check.CustomerId = customer.Id;
         check.Customer = customer;
+        check.CustomerName ??= customer.Name; // masada sadece telefonla seçilen müşteri
     }
 
     // ── Masa taşıma, birleştirme, aktarma ────────────────────────
@@ -694,6 +755,7 @@ public sealed class CheckService(
     {
         await auth.AuthorizeAsync(Permission.TakePayment, null, ct);
         if (request.Amount <= 0) throw new BusinessException("Ödeme tutarı 0'dan büyük olmalı.");
+        if (request.Tip is < 0) throw new BusinessException("Bahşiş negatif olamaz.");
 
         using var _ = await locks.AcquireAsync(checkId, ct);
         var check = await LoadAsync(checkId, ct);
@@ -708,6 +770,16 @@ public sealed class CheckService(
 
         var method = await db.PaymentMethods.FirstOrDefaultAsync(m => m.Id == request.PaymentMethodId && m.IsActive, ct)
             ?? throw new NotFoundException("Ödeme tipi");
+        var tip = CheckCalculator.Round(request.Tip ?? 0);
+        if (method.Kind is PaymentKind.OnAccount or PaymentKind.Loyalty)
+        {
+            if (check.Customer is null) throw new BusinessException($"\"{method.Name}\" için önce hesaba müşteri ekleyin (Müşteri düğmesi).");
+            if (tip > 0) throw new BusinessException("Bahşiş, veresiye veya puanla alınamaz.");
+            if (request.ReceivedAmount is not null) throw new BusinessException("Para üstü sadece nakit ödemede hesaplanır.");
+        }
+        var approverId = method.Kind == PaymentKind.OnAccount
+            ? await auth.AuthorizeAsync(Permission.ManageCustomerAccounts, request.ApproverPin, ct)
+            : (Guid?)null;
         var session = await cash.GetSessionForPaymentAsync(ct);
 
         var payment = new Payment
@@ -717,14 +789,31 @@ public sealed class CheckService(
             PaymentMethod = method,
             CashSessionId = session.Id,
             Amount = CheckCalculator.Round(request.Amount),
+            TipAmount = tip,
             UserId = user.Id,
         };
         if (request.ReceivedAmount is { } received)
         {
             if (method.Kind != PaymentKind.Cash) throw new BusinessException("Para üstü sadece nakit ödemede hesaplanır.");
-            if (received < payment.Amount) throw new BusinessException("Alınan tutar, ödeme tutarından az olamaz.");
+            if (received < payment.Amount + tip) throw new BusinessException("Alınan tutar, ödeme ve bahşiş toplamından az olamaz.");
             payment.ReceivedAmount = received;
-            payment.ChangeAmount = received - payment.Amount;
+            payment.ChangeAmount = received - payment.Amount - tip;
+        }
+
+        var customer = check.Customer;
+        if (method.Kind == PaymentKind.OnAccount && customer is not null)
+        {
+            if (customer.CreditLimit <= 0)
+                throw new BusinessException($"{customer.Name} için veresiye limiti tanımlı değil. Müşteriler > Hesap ekranından limit verin.");
+            if (customer.AccountBalance + payment.Amount > customer.CreditLimit + Tolerance)
+                throw new BusinessException($"Veresiye limiti aşılıyor. Borç: {customer.AccountBalance:N2} ₺, limit: {customer.CreditLimit:N2} ₺.");
+            accounts.Post(customer, CustomerLedger.Account, CustomerTransactionType.Sale, payment.Amount, check.Id, payment.Id, $"Adisyon #{check.CheckNo}");
+        }
+        if (method.Kind == PaymentKind.Loyalty && customer is not null)
+        {
+            if (payment.Amount > customer.LoyaltyPoints + Tolerance)
+                throw new BusinessException($"{customer.Name} müşterisinin puanı yetersiz ({customer.LoyaltyPoints:N2} puan).");
+            accounts.Post(customer, CustomerLedger.Points, CustomerTransactionType.PointsSpent, -payment.Amount, check.Id, payment.Id, $"Adisyon #{check.CheckNo}");
         }
 
         if (request.Items is { Count: > 0 } items)
@@ -741,19 +830,36 @@ public sealed class CheckService(
 
         check.Payments.Add(payment);
         db.Payments.Add(payment);
-        audit.Log("Check.Payment", nameof(Check), check.Id, new { Method = method.Name, payment.Amount });
+        audit.Log("Check.Payment", nameof(Check), check.Id, new { Method = method.Name, payment.Amount, Tip = tip, ApprovedBy = approverId });
 
         CheckCalculator.Recalculate(check, await settings.GetPricingAsync(ct));
-        if (CheckCalculator.Remaining(check) <= Tolerance) Close(check);
-        return await CommitAsync(check, ct);
+        if (CheckCalculator.Remaining(check) <= Tolerance) await CloseAsync(check, ct);
+        var dto = await CommitAsync(check, ct);
+        if (method.Kind == PaymentKind.Cash) await OpenDrawerAfterCashAsync(ct);
+        return dto;
     }
 
-    private void Close(Check check)
+    /// <summary>Nakit alınınca çekmece açılır (ayar açıksa). Açılamazsa ödeme yine geçerlidir; ekranda uyarı çıkar.</summary>
+    private async Task OpenDrawerAfterCashAsync(CancellationToken ct)
+    {
+        if (await settings.GetAsync(SettingKeys.OpenDrawerOnCash, ct) != "1" || user.TerminalId is not { } terminal) return;
+        try
+        {
+            await receipts.OpenDrawerAsync(terminal, ct);
+        }
+        catch (Exception ex) when (ex is IOException or BusinessException or InvalidOperationException or PlatformNotSupportedException)
+        {
+            logger.LogWarning("Çekmece açılamadı: {Message}", ex.Message);
+        }
+    }
+
+    private async Task CloseAsync(Check check, CancellationToken ct)
     {
         check.Status = CheckStatus.Paid;
         check.ClosedAt = DateTimeOffset.UtcNow;
         check.ClosedById = user.Id;
         audit.Log("Check.Closed", nameof(Check), check.Id, new { check.CheckNo, check.Total });
+        await accounts.EarnPointsAsync(check, ct);
     }
 
     /// <summary>
@@ -780,7 +886,7 @@ public sealed class CheckService(
         }
         else if (CheckCalculator.Remaining(check) <= Tolerance)
         {
-            Close(check);
+            await CloseAsync(check, ct);
         }
         else
         {
@@ -807,12 +913,21 @@ public sealed class CheckService(
         payment.VoidedById = approverId;
         payment.VoidReason = request.Reason.Trim();
 
+        // Veresiye / puanla ödeme iptal edilirse müşteri hesabı geri alınır.
+        if (check.Customer is { } customer && payment.PaymentMethod?.Kind is PaymentKind.OnAccount or PaymentKind.Loyalty)
+        {
+            var ledger = payment.PaymentMethod.Kind == PaymentKind.OnAccount ? CustomerLedger.Account : CustomerLedger.Points;
+            var amount = ledger == CustomerLedger.Account ? -payment.Amount : payment.Amount;
+            accounts.Post(customer, ledger, CustomerTransactionType.Reversal, amount, check.Id, payment.Id, $"Adisyon #{check.CheckNo} ödemesi iptal");
+        }
+
         if (check.Status == CheckStatus.Paid)
         {
             // Masa bu arada başkasına açıldıysa veritabanı (tek açık adisyon kuralı) yeniden açmaya izin vermez.
             check.Status = CheckStatus.Open;
             check.ClosedAt = null;
             check.ClosedById = null;
+            await accounts.ReverseEarnedPointsAsync(check, ct);
         }
         audit.Log("Check.PaymentVoided", nameof(Check), check.Id,
             new { payment.Amount, Method = payment.PaymentMethod?.Name, request.Reason, ApprovedBy = approverId });

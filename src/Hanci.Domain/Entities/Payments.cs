@@ -29,6 +29,8 @@ public class Payment : Entity
     public decimal? ReceivedAmount { get; set; }
     /// <summary>Para üstü.</summary>
     public decimal? ChangeAmount { get; set; }
+    /// <summary>Bahşiş: ödemeyle birlikte alınır (çoğunlukla kartla), hesap tutarına dahil değildir. Garsona aittir.</summary>
+    public decimal TipAmount { get; set; }
     public PaymentStatus Status { get; set; }
     public Guid UserId { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;

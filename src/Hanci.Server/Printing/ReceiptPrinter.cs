@@ -164,6 +164,22 @@ public sealed class ReceiptPrinter(HanciDbContext db, SettingsService settings, 
         doc.Columns($"İkram ({r.ComplimentaryCount} adet)", Money(r.ComplimentaryTotal));
         doc.Columns($"İptal ({r.CancelledCount} adet)", Money(r.CancelledTotal));
 
+        Section(doc, "BAHŞİŞLER (garsona)", r.TipsByWaiter ?? [], withQty: false);
+        if (r.AccountSales != 0 || r.AccountCollections != 0 || r.PointsEarned != 0 || r.PointsSpent != 0)
+        {
+            doc.Separator().Bold().Line("VERESİYE / PUAN").Bold(false);
+            doc.Columns("Veresiyeye yazılan", Money(r.AccountSales));
+            doc.Columns("Veresiye tahsilatı", Money(r.AccountCollections));
+            doc.Columns("Kazanılan puan", r.PointsEarned.ToString("N2", Tr));
+            doc.Columns("Harcanan puan", r.PointsSpent.ToString("N2", Tr));
+        }
+        if (r.CashMovements is { Count: > 0 } moves)
+        {
+            doc.Separator().Bold().Line("KASA GİRİŞ / ÇIKIŞ").Bold(false);
+            foreach (var m in moves)
+                doc.Columns($"{m.CreatedAt.ToLocalTime().ToString("HH:mm", Tr)} {(m.Type == CashMovementTypeDto.In ? "+" : "-")} {m.Reason}", Money(m.Amount));
+        }
+
         foreach (var s in r.CashSessions)
         {
             doc.Separator().Bold().Line($"KASA: {s.UserName}").Bold(false);
@@ -171,6 +187,8 @@ public sealed class ReceiptPrinter(HanciDbContext db, SettingsService settings, 
             doc.Columns("Nakit satış", Money(s.CashSales));
             doc.Columns("Kasaya giriş", Money(s.CashIn));
             doc.Columns("Kasadan çıkış", "-" + Money(s.CashOut));
+            if (s.CashCollections != 0) doc.Columns("Veresiye tahsilatı", Money(s.CashCollections));
+            if (s.CashTips != 0) doc.Columns("Nakit bahşiş", Money(s.CashTips));
             doc.Columns("Olması gereken", Money(s.ExpectedCash));
             if (s.CountedCash is { } counted) doc.Columns("Sayılan", Money(counted));
             if (s.Difference is { } diff) doc.Bold().Columns("FARK", Money(diff)).Bold(false);
@@ -200,6 +218,16 @@ public sealed class ReceiptPrinter(HanciDbContext db, SettingsService settings, 
         doc.Line("değerini değiştirin (13, 12, 61...).");
         doc.Separator().Columns("Sol", "Sağ").Columns("Örnek ürün", "123,45");
         await transport.SendAsync(printer, doc.Cut().ToArray(), ct);
+    }
+
+    // ── Para çekmecesi ───────────────────────────────────────────
+
+    /// <summary>Bu cihazın fiş yazıcısına bağlı kasa çekmecesini açar (çekmece yazıcının RJ11 girişine takılıdır).</summary>
+    public async Task OpenDrawerAsync(Guid terminalId, CancellationToken ct)
+    {
+        var printer = await ReceiptPrinterForAsync(terminalId, ct);
+        var doc = await NewDocAsync(printer, ct);
+        await transport.SendAsync(printer, doc.OpenDrawer().ToArray(), ct);
     }
 
     private async Task<Printer> ReceiptPrinterForAsync(Guid terminalId, CancellationToken ct)

@@ -1,4 +1,4 @@
-using Hanci.Contracts;
+﻿using Hanci.Contracts;
 using Hanci.Domain;
 using Hanci.Domain.Entities;
 using Hanci.Domain.Rules;
@@ -22,7 +22,7 @@ public sealed class Seeder(HanciDbContext db, ILogger<Seeder> logger)
         logger.LogInformation("Boş veritabanı: temel kayıtlar oluşturuluyor.");
 
         var admin = Role("Yönetici", Enum.GetValues<Permission>());
-        var cashier = Role("Kasiyer", Permission.TakeOrder, Permission.TakePayment, Permission.CashInOut, Permission.MoveTable, Permission.ApplyDiscount);
+        var cashier = Role("Kasiyer", Permission.TakeOrder, Permission.TakePayment, Permission.CashInOut, Permission.MoveTable, Permission.ApplyDiscount, Permission.ManageReservations);
         var waiter = Role("Garson", Permission.TakeOrder, Permission.MoveTable);
         db.Roles.AddRange(admin, cashier, waiter);
 
@@ -36,6 +36,9 @@ public sealed class Seeder(HanciDbContext db, ILogger<Seeder> logger)
             var kind = i switch { 0 => PaymentKind.Cash, 1 => PaymentKind.Card, _ => PaymentKind.MealVoucher };
             db.PaymentMethods.Add(new PaymentMethod { Name = methods[i], Kind = kind, SortOrder = i, IsActive = i < 4 });
         }
+        // Sadece müşterisi seçili hesaplarda (paket / gel-al) görünür
+        db.PaymentMethods.Add(new PaymentMethod { Name = "Veresiye (Cari)", Kind = PaymentKind.OnAccount, SortOrder = 20 });
+        db.PaymentMethods.Add(new PaymentMethod { Name = "Puan", Kind = PaymentKind.Loyalty, SortOrder = 21 });
 
         db.PreparationStations.AddRange(new PreparationStation { Name = "Mutfak" }, new PreparationStation { Name = "Bar" });
         await db.SaveChangesAsync(ct);

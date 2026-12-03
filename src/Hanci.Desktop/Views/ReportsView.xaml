@@ -49,6 +49,100 @@
                 </DockPanel>
             </TabItem>
 
+            <TabItem Header="Personel ve Mesai">
+                <DockPanel Margin="8">
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+                        <DatePicker SelectedDate="{Binding RangeFrom}" FontSize="15" VerticalAlignment="Center"/>
+                        <TextBlock Text="–" VerticalAlignment="Center" Margin="6,0"/>
+                        <DatePicker SelectedDate="{Binding RangeTo}" FontSize="15" VerticalAlignment="Center"/>
+                        <Button Content="Göster" Command="{Binding LoadStaffCommand}" Style="{StaticResource PrimaryButton}" Margin="12,0,0,0"/>
+                        <TextBlock Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="12,0,0,0"
+                                   Text="Prim oranı: Yönetim &gt; Ayarlar &gt; Personel primi (%). Mesai: giriş ekranındaki &quot;Mesai Giriş / Çıkış&quot;."/>
+                    </StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Top" Style="{StaticResource SectionTitle}" Margin="0,0,0,4">
+                                <Run Text="Satış, bahşiş, mesai"/> <Run Text="{Binding StaffReport.BonusPercent, Mode=OneWay, StringFormat='(prim %{0:0.##})'}"/>
+                            </TextBlock>
+                            <DataGrid ItemsSource="{Binding StaffReport.Lines}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Personel" Binding="{Binding FullName}" Width="*"/>
+                                    <DataGridTextColumn Header="Adisyon" Binding="{Binding CheckCount}" Width="80"/>
+                                    <DataGridTextColumn Header="Satış" Binding="{Binding Sales, Converter={StaticResource Money}}" Width="120"/>
+                                    <DataGridTextColumn Header="Bahşiş" Binding="{Binding Tips, Converter={StaticResource Money}}" Width="100"/>
+                                    <DataGridTextColumn Header="Mesai (sa)" Binding="{Binding Hours, StringFormat=0.0}" Width="90"/>
+                                    <DataGridTextColumn Header="Prim" Binding="{Binding Bonus, Converter={StaticResource Money}}" Width="110"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                        <DockPanel Grid.Column="2">
+                            <StackPanel DockPanel.Dock="Top">
+                                <TextBlock Text="Şu an mesaide" Style="{StaticResource SectionTitle}" Margin="0,0,0,4"/>
+                                <TextBlock Text="Kimse mesaide değil (veya &quot;Göster&quot;e basılmadı)." Style="{StaticResource Muted}"
+                                           Visibility="{Binding OpenShifts.Count, Converter={StaticResource NoValueToVis}}"/>
+                                <ItemsControl ItemsSource="{Binding OpenShifts}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <DockPanel Margin="0,2">
+                                                <Button DockPanel.Dock="Right" Content="Kapat" MinHeight="34" Padding="10,0"
+                                                        Visibility="{Binding DataContext.CanCloseShifts, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}"
+                                                        Command="{Binding DataContext.CloseShiftCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                                                <TextBlock VerticalAlignment="Center"><Run Text="{Binding FullName, Mode=OneWay}" FontWeight="SemiBold"/> <Run Text="{Binding StartedAt, Mode=OneWay, Converter={StaticResource LocalTime}, ConverterParameter='dd.MM HH:mm'}" Foreground="{StaticResource MutedTextBrush}"/></TextBlock>
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Text="Mesai kayıtları" Style="{StaticResource SectionTitle}"/>
+                            </StackPanel>
+                            <DataGrid ItemsSource="{Binding StaffReport.Shifts}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Personel" Binding="{Binding FullName}" Width="*"/>
+                                    <DataGridTextColumn Header="Giriş" Binding="{Binding StartedAt, Converter={StaticResource LocalTime}, ConverterParameter='dd.MM HH:mm'}" Width="100"/>
+                                    <DataGridTextColumn Header="Çıkış" Binding="{Binding EndedAt, Converter={StaticResource LocalTime}, ConverterParameter='HH:mm'}" Width="70"/>
+                                    <DataGridTextColumn Header="Saat" Binding="{Binding Hours, StringFormat=0.0}" Width="60"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </Grid>
+                </DockPanel>
+            </TabItem>
+
+            <TabItem Header="Yoğunluk ve Karşılaştırma">
+                <DockPanel Margin="8">
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+                        <DatePicker SelectedDate="{Binding RangeFrom}" FontSize="15" VerticalAlignment="Center"/>
+                        <TextBlock Text="–" VerticalAlignment="Center" Margin="6,0"/>
+                        <DatePicker SelectedDate="{Binding RangeTo}" FontSize="15" VerticalAlignment="Center"/>
+                        <Button Content="Göster" Command="{Binding LoadInsightCommand}" Style="{StaticResource PrimaryButton}" Margin="12,0,0,0"/>
+                    </StackPanel>
+                    <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Padding="12,8" Margin="0,0,0,8" Visibility="{Binding InsightCompare, Converter={StaticResource HasValueToVis}}">
+                        <TextBlock Text="{Binding InsightCompare}" FontSize="16" TextWrapping="Wrap" TextTrimming="None"/>
+                    </Border>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" PanningMode="VerticalOnly" Visibility="{Binding Insight, Converter={StaticResource HasValueToVis}}">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="24"/><ColumnDefinition/><ColumnDefinition Width="24"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Saatlere göre (adisyon açılışı)" Style="{StaticResource SectionTitle}"/>
+                                <ContentControl Content="{Binding Insight.ByHour}" ContentTemplate="{StaticResource AmountLines}"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Haftanın günleri" Style="{StaticResource SectionTitle}"/>
+                                <ContentControl Content="{Binding Insight.ByWeekday}" ContentTemplate="{StaticResource AmountLines}"/>
+                                <TextBlock Text="Sipariş türü" Style="{StaticResource SectionTitle}"/>
+                                <ContentControl Content="{Binding Insight.ByOrderType}" ContentTemplate="{StaticResource AmountLines}"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="4">
+                                <TextBlock Text="En az satanlar" Style="{StaticResource SectionTitle}"/>
+                                <ContentControl Content="{Binding Insight.LeastSold}" ContentTemplate="{StaticResource AmountLines}"/>
+                                <TextBlock Text="Bu dönemde hiç satılmayanlar" Style="{StaticResource SectionTitle}"/>
+                                <ContentControl Content="{Binding Insight.NeverSold}" ContentTemplate="{StaticResource AmountLines}"/>
+                            </StackPanel>
+                        </Grid>
+                    </ScrollViewer>
+                </DockPanel>
+            </TabItem>
+
             <TabItem Header="İşlem Kaydı (iptal, ikram...)">
                 <DockPanel Margin="8">
                     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">

@@ -69,6 +69,9 @@ public partial class OrderView : UserControl { public OrderView() => InitializeC
 public partial class PaymentView : UserControl { public PaymentView() => InitializeComponent(); }
 public partial class CashView : UserControl { public CashView() => InitializeComponent(); }
 public partial class ReportsView : UserControl { public ReportsView() => InitializeComponent(); }
+public partial class KitchenView : UserControl { public KitchenView() => InitializeComponent(); }
+public partial class ReservationsView : UserControl { public ReservationsView() => InitializeComponent(); }
+public partial class CallsView : UserControl { public CallsView() => InitializeComponent(); }
 public partial class AdminView : UserControl { public AdminView() => InitializeComponent(); }
 public partial class UpdateView : UserControl { public UpdateView() => InitializeComponent(); }
 public partial class ProgressPageView : UserControl { public ProgressPageView() => InitializeComponent(); }
@@ -100,5 +103,12 @@ public sealed class DeliveryStateConverter : IValueConverter
     public object Convert(object? value, Type t, object? p, CultureInfo c) => value is Contracts.DeliveryDto d
         ? d.DispatchedAt is null ? "Hazırlanıyor" : $"🛵 Yolda{(d.CourierName is { } n ? " · " + n : "")}"
         : "";
+    public object ConvertBack(object? value, Type t, object? p, CultureInfo c) => throw new NotSupportedException();
+}
+
+public sealed class CashMovementTypeConverter : IValueConverter
+{
+    public static readonly CashMovementTypeConverter Instance = new();
+    public object Convert(object? value, Type t, object? p, CultureInfo c) => value is Hanci.Contracts.CashMovementTypeDto.In ? "Giriş" : "Çıkış";
     public object ConvertBack(object? value, Type t, object? p, CultureInfo c) => throw new NotSupportedException();
 }

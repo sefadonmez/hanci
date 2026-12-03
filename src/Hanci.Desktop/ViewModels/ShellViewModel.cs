@@ -28,6 +28,16 @@ public sealed partial class ShellViewModel : ObservableObject
     {
         Session = session;
         session.Hub.PrintFailed += message => OnUi(() => Toast(message, isError: true, seconds: 10));
+        session.Hub.IncomingCall += call => OnUi(() => ShowIncomingCall(call));
+        session.Hub.OrderReady += ready => OnUi(() =>
+        {
+            // Siparişi alan garsona; paket / gel-al ise kasaya da
+            var me = Session.User;
+            if (me is null || CurrentPage is KitchenViewModel) return;
+            if (ready.WaiterId != me.Id && !(Session.Can(Contracts.Permissions.TakePayment) && !ready.Place.StartsWith("Masa", StringComparison.Ordinal))) return;
+            System.Media.SystemSounds.Asterisk.Play();
+            Toast($"🔔 {ready.Place} (#{ready.CheckNo}) siparişi hazır · {ready.StationName}", seconds: 10, isWarning: true);
+        });
         session.Hub.ConnectionChanged += online => OnUi(() =>
         {
             Session.IsOnline = online;
@@ -177,7 +187,30 @@ public sealed partial class ShellViewModel : ObservableObject
         Session.Can(Contracts.Permissions.ManageMenu) || Session.Can(Contracts.Permissions.ManageSettings) ||
         Session.Can(Contracts.Permissions.ManageUsers);
 
-    public Task GoHomeAsync() => NavigateAsync(UserHasHome ? new HomeViewModel(this) : new FloorViewModel(this));
+    public Task GoHomeAsync() => NavigateAsync(
+        Session.Config.TerminalType == Contracts.TerminalTypeDto.KitchenDisplay && CurrentPage is LoginViewModel ? new KitchenViewModel(this)
+        : UserHasHome ? new HomeViewModel(this) : new FloorViewModel(this));
+
+    /// <summary>
+    /// Telefon çalıyor: sipariş alabilen herkesin ekranında arayan müşteri penceresi açılır
+    /// (mutfak ekranı, giriş ekranı ve güncelleme sırasında açılmaz). Aynı arama ikinci kez açılmaz.
+    /// </summary>
+    public void ShowIncomingCall(Contracts.IncomingCallDto call)
+    {
+        if (Session.User is null || !Session.Can(Contracts.Permissions.TakeOrder)) return;
+        if (CurrentPage is KitchenViewModel or LoginViewModel or ConnectViewModel or ProgressPageViewModel or ServerUpdateWaitViewModel) return;
+        if (Dialogs.OfType<IncomingCallDialogViewModel>().Any(d => d.Call.CallId == call.CallId)) return;
+        System.Media.SystemSounds.Asterisk.Play();
+        _ = ShowAsync<object>(new IncomingCallDialogViewModel(this, call));
+    }
+
+    /// <summary>Dokunmatik ekranda Windows ekran klavyesi.</summary>
+    [RelayCommand]
+    private void ShowKeyboard()
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("osk.exe") { UseShellExecute = true }); }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { Toast("Ekran klavyesi açılamadı.", isError: true); }
+    }
 
     public async Task LogoutAsync()
     {

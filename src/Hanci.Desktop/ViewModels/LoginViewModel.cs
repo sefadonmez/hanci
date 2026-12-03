@@ -68,5 +68,21 @@ public sealed partial class LoginViewModel(ShellViewModel shell) : PageViewModel
         }
     }
 
+    /// <summary>Mesai: PIN ile işe giriş / çıkış (oturum açmadan).</summary>
+    [RelayCommand]
+    private async Task ClockAsync()
+    {
+        var pin = await Shell.ShowAsync<string>(new PinDialogViewModel("Mesai Giriş / Çıkış", "PIN'inizi girin. Mesainiz açıksa kapatılır, kapalıysa başlatılır."));
+        if (pin is null) return;
+        await Shell.RunAsync(async () =>
+        {
+            var r = await Api.PostAsync<ShiftClockResponse>("/api/shifts/clock", new ShiftClockRequest(pin));
+            var at = r.At.ToLocalTime().ToString("HH:mm");
+            await Shell.ShowMessageAsync("Mesai", r.Started
+                ? $"{r.FullName}: mesai başladı ({at}). İyi çalışmalar!"
+                : $"{r.FullName}: mesai bitti ({at})." + (r.Worked is { } w ? $"\nBugün çalışılan: {(int)w.TotalHours} sa {w.Minutes} dk" : ""));
+        });
+    }
+
     [RelayCommand] private Task ChangeServerAsync() => Shell.NavigateAsync(new ConnectViewModel(Shell, autoConnect: false));
 }

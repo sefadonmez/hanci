@@ -10,6 +10,10 @@ public sealed partial class CashViewModel(ShellViewModel shell) : PageViewModel(
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasSession), nameof(HasDay))] public partial DayStatusDto? Status { get; set; }
     [ObservableProperty] public partial SessionSummaryDto? Summary { get; set; }
     [ObservableProperty] public partial DayReportDto? DayReport { get; set; }
+    /// <summary>Bugünkü kasa giriş / çıkışları (gider defteri).</summary>
+    public System.Collections.ObjectModel.ObservableCollection<CashMovementDto> Movements { get; } = [];
+    [ObservableProperty] public partial decimal MovementsOut { get; set; }
+    [ObservableProperty] public partial decimal MovementsIn { get; set; }
 
     public bool HasSession => Status?.MySession is not null;
     public bool HasDay => Status?.BusinessDayId is not null;
@@ -29,7 +33,33 @@ public sealed partial class CashViewModel(ShellViewModel shell) : PageViewModel(
     {
         Status = await Api.GetAsync<DayStatusDto>("/api/cash/status");
         Summary = HasSession ? await Api.GetAsync<SessionSummaryDto>("/api/cash/sessions/mine") : null;
+        Movements.Clear();
+        foreach (var m in await Api.GetAsync<List<CashMovementDto>>("/api/cash/movements")) Movements.Add(m);
+        MovementsOut = Movements.Where(m => m.Type == CashMovementTypeDto.Out).Sum(m => m.Amount);
+        MovementsIn = Movements.Where(m => m.Type == CashMovementTypeDto.In).Sum(m => m.Amount);
     }
+
+    /// <summary>Fiş yazıcısına bağlı para çekmecesini açar (bozuk para vb.). Kayıt altına alınır.</summary>
+    [RelayCommand]
+    private Task OpenDrawerAsync() => Shell.RunAsync(async () =>
+    {
+        await Api.PostAsync("/api/cash/drawer");
+        Shell.Toast("Çekmece açıldı.");
+    });
+
+    /// <summary>Veresiye borçluları: tahsilat buradan alınır.</summary>
+    [RelayCommand]
+    private Task DebtorsAsync() => Shell.RunAsync(async () =>
+    {
+        var debtors = await Api.GetAsync<List<DebtorDto>>("/api/customers/debtors");
+        if (debtors.Count == 0) { await Shell.ShowMessageAsync("Veresiye", "Borcu olan müşteri yok."); return; }
+        var pick = await Shell.ShowAsync<Guid?>(new ChoiceDialogViewModel($"Veresiye Defteri · toplam {debtors.Sum(d => d.AccountBalance):N2} ₺",
+            debtors.Select(d => new Choice($"{d.Name}  ·  {d.AccountBalance:N2} ₺", d.CustomerId,
+                $"{(d.Phone.Length == 10 ? "0" + d.Phone : d.Phone)}{(d.LastSaleAt is { } at ? $" · son veresiye {at.ToLocalTime():dd.MM.yyyy}" : "")}"))));
+        if (pick is not { } id) return;
+        await CustomerAccountDialogViewModel.ShowAsync(Shell, id);
+        await LoadAsync();
+    });
 
     [RelayCommand]
     private Task OpenSessionAsync() => Shell.RunAsync(async () =>

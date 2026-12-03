@@ -42,3 +42,13 @@ public class Terminal : Entity, IDeactivatable
     public bool IsActive { get; set; } = true;
     public DateTimeOffset? DeletedAt { get; set; }
 }
+
+/// <summary>Personel mesaisi: giriş ve çıkış saati (PIN ile).</summary>
+public class StaffShift : Entity
+{
+    public Guid UserId { get; set; }
+    public User? User { get; set; }
+    public DateTimeOffset StartedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? EndedAt { get; set; }
+    public Guid? TerminalId { get; set; }
+}

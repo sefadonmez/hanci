@@ -1,9 +1,9 @@
 ﻿<Project>
-  <!-- TÃ¼m projelerin ortak sÃ¼rÃ¼mÃ¼. Yeni sÃ¼rÃ¼m Ã§Ä±karÄ±rken sadece burasÄ± deÄŸiÅŸir (Hanci-Paketle.ps1 okur). -->
+  <!-- Tüm projelerin ortak sürümü. Yeni sürüm çıkarırken sadece burası değişir (Hanci-Paketle.ps1 okur). -->
   <PropertyGroup>
-    <Version>1.1.0</Version>
-    <Product>HancÄ±</Product>
-    <Copyright>GPL-3.0 â€“ HancÄ± katkÄ±cÄ±larÄ±</Copyright>
+    <Version>1.2.0</Version>
+    <Product>Hancı</Product>
+    <Copyright>GPL-3.0 – Hancı katkıcıları</Copyright>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
 </Project>

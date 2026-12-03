@@ -19,6 +19,7 @@
             <t:MoneyConverter x:Key="Money"/>
             <t:ElapsedConverter x:Key="Elapsed"/>
             <t:LocalTimeConverter x:Key="LocalTime"/>
+            <t:InvertBoolConverter x:Key="InvertBool"/>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

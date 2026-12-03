@@ -1,0 +1,79 @@
+<UserControl x:Class="Hanci.Desktop.Views.ReservationsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DockPanel Margin="12">
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+            <Button DockPanel.Dock="Left" Content="◀  Geri" Command="{Binding BackCommand}" MinWidth="130"/>
+            <Button DockPanel.Dock="Right" Content="+  Yeni Rezervasyon" Command="{Binding NewCommand}" Style="{StaticResource PrimaryButton}" MinWidth="220" FontSize="18"
+                    Visibility="{Binding CanManage, Converter={StaticResource BoolToVis}}"/>
+            <CheckBox IsChecked="{Binding ShowAll}" Content="Gelen / iptal edilenleri de göster" VerticalAlignment="Center" Margin="16,0" VerticalContentAlignment="Center"/>
+        </DockPanel>
+
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                <Button Content="◀" Command="{Binding PrevDayCommand}" MinWidth="56" FontSize="18"/>
+                <Button Content="Bugün" Command="{Binding TodayCommand}" MinWidth="90"/>
+                <Button Content="▶" Command="{Binding NextDayCommand}" MinWidth="56" FontSize="18"/>
+                <DatePicker SelectedDate="{Binding Date}" FontSize="15" VerticalAlignment="Center" Margin="8,0"/>
+            </StackPanel>
+            <TextBlock DockPanel.Dock="Right" Text="{Binding Summary}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            <TextBlock Text="{Binding DateText}" FontSize="22" FontWeight="Bold" VerticalAlignment="Center" Margin="12,0"/>
+        </DockPanel>
+
+        <Grid>
+            <TextBlock Text="Rezervasyon yok" FontSize="24" Foreground="{StaticResource MutedTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                       Visibility="{Binding Items.Count, Converter={StaticResource NoValueToVis}}"/>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" PanningMode="VerticalOnly">
+                <ItemsControl ItemsSource="{Binding Items}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border x:Name="Row" Style="{StaticResource Card}" Margin="0,0,0,8" Padding="14,10">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal" Visibility="{Binding IsBooked, Converter={StaticResource BoolToVis}}">
+                                            <Button Content="✔ Geldi" Style="{StaticResource PrimaryButton}" MinWidth="110"
+                                                    Command="{Binding DataContext.ArrivedCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                                            <Button Content="Düzenle"
+                                                    Command="{Binding DataContext.EditCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                                            <Button Content="Gelmedi"
+                                                    Command="{Binding DataContext.NoShowCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                                            <Button Content="İptal" Foreground="{StaticResource DangerBrush}"
+                                                    Command="{Binding DataContext.CancelReservationCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                                        </StackPanel>
+                                        <Button Content="Geri al" Visibility="{Binding IsBooked, Converter={StaticResource InvBoolToVis}}" ToolTip="Tekrar &quot;bekleniyor&quot; yap"
+                                                Command="{Binding DataContext.RestoreCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                                    </StackPanel>
+                                    <StackPanel DockPanel.Dock="Left" Width="110" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding TimeText}" FontSize="30" FontWeight="Bold"/>
+                                        <TextBlock Style="{StaticResource Muted}"><Run Text="–"/> <Run Text="{Binding EndText, Mode=OneWay}"/></TextBlock>
+                                    </StackPanel>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock FontSize="20" FontWeight="SemiBold" TextTrimming="CharacterEllipsis">
+                                            <Run Text="{Binding Dto.CustomerName, Mode=OneWay}"/>
+                                            <Run Text="  ·  👥" Foreground="{StaticResource MutedTextBrush}"/><Run Text="{Binding Dto.GuestCount, Mode=OneWay}"/>
+                                        </TextBlock>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding Dto.TableName, TargetNullValue='Masa seçilmedi'}" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource PrimaryBrush}" Margin="0,0,12,0"/>
+                                            <TextBlock Text="{Binding PhoneText}" FontSize="15" Margin="0,0,12,0"/>
+                                            <TextBlock x:Name="Status" Text="{Binding StatusText}" FontSize="15" FontWeight="SemiBold"/>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding Dto.Note}" Style="{StaticResource Muted}" TextWrapping="Wrap" TextTrimming="None"
+                                                   Visibility="{Binding Dto.Note, Converter={StaticResource HasValueToVis}}"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsBooked}" Value="False">
+                                    <Setter TargetName="Row" Property="Opacity" Value="0.55"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsLate}" Value="True">
+                                    <Setter TargetName="Status" Property="Foreground" Value="{StaticResource DangerBrush}"/>
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Grid>
+    </DockPanel>
+</UserControl>

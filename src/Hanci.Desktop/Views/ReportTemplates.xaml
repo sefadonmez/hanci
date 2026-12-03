@@ -79,12 +79,42 @@
                         <ContentControl Content="{Binding SalesByWaiter}" ContentTemplate="{StaticResource AmountLines}"/>
                         <TextBlock Text="KDV (fiyatlara dahil)" Style="{StaticResource SectionTitle}"/>
                         <ContentControl Content="{Binding VatBreakdown}" ContentTemplate="{StaticResource AmountLines}"/>
+                        <StackPanel Visibility="{Binding TipsByWaiter, Converter={StaticResource HasValueToVis}}">
+                            <TextBlock Text="Bahşişler (garsona ödenecek)" Style="{StaticResource SectionTitle}"/>
+                            <ContentControl Content="{Binding TipsByWaiter}" ContentTemplate="{StaticResource AmountLines}"/>
+                        </StackPanel>
+                        <TextBlock Text="Veresiye ve puan" Style="{StaticResource SectionTitle}"/>
+                        <DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding AccountSales, Converter={StaticResource Money}}"/><TextBlock Text="Veresiyeye yazılan"/></DockPanel>
+                        <DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding AccountCollections, Converter={StaticResource Money}}"/><TextBlock Text="Veresiye tahsilatı"/></DockPanel>
+                        <DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding PointsEarned, StringFormat=N2}"/><TextBlock Text="Kazanılan puan"/></DockPanel>
+                        <DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding PointsSpent, StringFormat=N2}"/><TextBlock Text="Harcanan puan"/></DockPanel>
                     </StackPanel>
                     <StackPanel Grid.Column="2">
                         <TextBlock Text="Kategoriler" Style="{StaticResource SectionTitle}"/>
                         <ContentControl Content="{Binding SalesByCategory}" ContentTemplate="{StaticResource AmountLines}"/>
                         <TextBlock Text="En çok satanlar" Style="{StaticResource SectionTitle}"/>
                         <ContentControl Content="{Binding TopProducts}" ContentTemplate="{StaticResource AmountLines}"/>
+                        <StackPanel Visibility="{Binding CashMovements, Converter={StaticResource HasValueToVis}}">
+                            <TextBlock Text="Kasa giriş / çıkış (gider defteri)" Style="{StaticResource SectionTitle}"/>
+                            <ItemsControl ItemsSource="{Binding CashMovements}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel Margin="0,2">
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Amount, Converter={StaticResource Money}}" MinWidth="110" TextAlignment="Right"/>
+                                            <TextBlock DockPanel.Dock="Left" Text="{Binding CreatedAt, Converter={StaticResource LocalTime}, ConverterParameter=HH:mm}" Foreground="{StaticResource MutedTextBrush}" Margin="0,0,6,0"/>
+                                            <TextBlock x:Name="Kind" DockPanel.Dock="Left" Text="Çıkış" FontWeight="SemiBold" Foreground="{StaticResource DangerBrush}" Margin="0,0,6,0"/>
+                                            <TextBlock Text="{Binding Reason}" TextTrimming="CharacterEllipsis"/>
+                                        </DockPanel>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding Type}" Value="In">
+                                                <Setter TargetName="Kind" Property="Text" Value="Giriş"/>
+                                                <Setter TargetName="Kind" Property="Foreground" Value="{StaticResource PrimaryBrush}"/>
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
                         <TextBlock Text="Kasalar" Style="{StaticResource SectionTitle}"/>
                         <ItemsControl ItemsSource="{Binding CashSessions}">
                             <ItemsControl.ItemTemplate>

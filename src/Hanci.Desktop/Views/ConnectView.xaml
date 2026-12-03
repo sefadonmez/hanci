@@ -36,6 +36,7 @@
                 <TextBlock Text="Bu cihazın adı (yönetim ekranında görünür)" Style="{StaticResource Muted}"/>
                 <TextBox Text="{Binding TerminalName, UpdateSourceTrigger=PropertyChanged}"/>
                 <CheckBox Content="Bu bilgisayar Ana kasadır (adisyon yazıcısı bu bilgisayara bağlı)" IsChecked="{Binding IsMainTerminal}"/>
+                <CheckBox Content="Bu bilgisayar mutfak ekranıdır (giriş yapınca bekleyen siparişler açılır)" IsChecked="{Binding IsKitchenTerminal}"/>
             </StackPanel>
         </Border>
     </Grid>

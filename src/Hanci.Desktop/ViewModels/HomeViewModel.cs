@@ -21,6 +21,9 @@ public sealed partial class HomeViewModel : PageViewModel
             new("🍽", "Masalar", "Salon planı ve siparişler", "#0F766E", () => Shell.NavigateAsync(new FloorViewModel(Shell)), Wide: true),
             new("🛵", "Paket Servis", "Telefonla gelen sipariş", "#C2410C", () => OrderStarter.StartAsync(Shell, OrderTypeDto.Delivery)),
             new("🛍", "Gel-Al", "Gelip alacak müşteri", "#D97706", () => OrderStarter.StartAsync(Shell, OrderTypeDto.TakeAway)),
+            new("📅", "Rezervasyon", "Masa ayırma defteri", "#0891B2", () => Shell.NavigateAsync(new ReservationsViewModel(Shell))),
+            new("☎", "Aramalar", "Gelen aramalar, geri dönüş", "#7C2D12", () => Shell.NavigateAsync(new CallsViewModel(Shell))),
+            new("🍳", "Mutfak Ekranı", "Bekleyen siparişler, hazır", "#B45309", () => Shell.NavigateAsync(new KitchenViewModel(Shell))),
         };
         if (s.Can(Permissions.TakePayment))
             tiles.Add(new("💰", "Kasa", "Kasa aç/kapat, giriş-çıkış, gün sonu", "#15803D", () => Shell.NavigateAsync(new CashViewModel(Shell)), Wide: true));

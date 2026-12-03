@@ -16,6 +16,13 @@ public sealed class HubClient
     /// <summary>Ana PC güncellemeye başladı (yeni sürüm numarası).</summary>
     public event Action<string>? ServerUpdating;
     public event Action<bool>? ConnectionChanged;
+    /// <summary>Telefon çalıyor (Caller ID).</summary>
+    public event Action<IncomingCallDto>? IncomingCall;
+    /// <summary>Mutfak ekranı fişleri değişti.</summary>
+    public event Action? KitchenChanged;
+    /// <summary>Mutfak "hazır" dedi.</summary>
+    public event Action<OrderReadyDto>? OrderReady;
+    public event Action? ReservationsChanged;
 
     public bool IsConnected => _connection?.State == HubConnectionState.Connected;
 
@@ -33,11 +40,16 @@ public sealed class HubClient
         _connection.On(HubEvents.DayChanged, () => DayChanged?.Invoke());
         _connection.On<string>(HubEvents.PrintFailed, m => PrintFailed?.Invoke(m));
         _connection.On<string>(HubEvents.ServerUpdating, v => ServerUpdating?.Invoke(v));
+        _connection.On<IncomingCallDto>(HubEvents.IncomingCall, c => IncomingCall?.Invoke(c));
+        _connection.On(HubEvents.KitchenChanged, () => KitchenChanged?.Invoke());
+        _connection.On<OrderReadyDto>(HubEvents.OrderReady, r => OrderReady?.Invoke(r));
+        _connection.On(HubEvents.ReservationsChanged, () => ReservationsChanged?.Invoke());
         _connection.Reconnecting += _ => { ConnectionChanged?.Invoke(false); return Task.CompletedTask; };
         _connection.Reconnected += _ =>
         {
             ConnectionChanged?.Invoke(true);
             TablesChanged?.Invoke(); // kopukken kaçırılanlar için yenile
+            KitchenChanged?.Invoke();
             return Task.CompletedTask;
         };
         _connection.Closed += async _ =>

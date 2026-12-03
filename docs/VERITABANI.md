@@ -28,7 +28,7 @@ Tablo şemasının tam SQL hâli: [schema.sql](schema.sql) (migration'dan otomat
 | Reçete satırının tek sahibi (ürün **ya da** ara ürün) | `ck_recipe_lines_single_owner` |
 | Miktar > 0, ödeme > 0, fiyat ≥ 0, fire %0–99 | `CHECK` kısıtları |
 
-## Tablolar (33)
+## Tablolar (37)
 
 ### 1. Güvenlik ve cihazlar
 | Tablo | Açıklama |
@@ -91,6 +91,18 @@ Tablo şemasının tam SQL hâli: [schema.sql](schema.sql) (migration'dan otomat
 |---|---|
 | `audit_logs` | **İşlem kaydı**: kim, ne zaman, hangi cihazdan, ne yaptı (detay JSON) |
 | `settings` | Restoran adı, servis ücreti %, kuver, fiş başlığı, yedek klasörü… |
+
+### 9. Müşteri hesabı, arama, rezervasyon, mesai *(v1.2)*
+| Tablo | Açıklama |
+|---|---|
+| `customers` (yeni alanlar) | Veresiye **bakiyesi** ve **limiti**, **sadakat puanı**, KVKK **onay** zamanı |
+| `customer_transactions` | Veresiye ve puan hareketleri: satış, tahsilat, puan kazanma/harcama, iptal, elle düzeltme. Bakiye bu hareketlerin toplamıdır |
+| `call_logs` | Gelen aramalar (Caller ID): numara, eşleşen müşteri, bağlandığı sipariş |
+| `reservations` | Rezervasyon: ad, telefon, kişi, saat, süre, masa, durum (bekleniyor / geldi / iptal / gelmedi) |
+| `staff_shifts` | Personel mesaisi: giriş-çıkış. Kişi başına tek açık mesai (`ux_staff_shifts_one_open_per_user`) |
+
+Diğer v1.2 alanları: `payments.tip_amount` (bahşiş), `kitchen_tickets.ready_at` (mutfak ekranında "hazır"),
+`price_lists.active_from / active_to / active_days` (happy hour), `preparation_stations.uses_kitchen_display`.
 
 ## İlişki diyagramı (çekirdek)
 

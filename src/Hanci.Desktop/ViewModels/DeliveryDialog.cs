@@ -21,8 +21,11 @@ public sealed partial class DeliveryDialogViewModel : DialogViewModel, ISubmitTa
     {
         _api = api;
         IsDelivery = type == OrderTypeDto.Delivery;
-        Title = IsDelivery ? "Paket Servis – Müşteri Bilgisi" : "Gel-Al – Müşteri (isteğe bağlı)";
-        PaymentOptions = methods.Select(m => new PaymentOption(m.Id, m.Name, m.Kind)).ToList();
+        IsDineIn = type == OrderTypeDto.DineIn;
+        Title = IsDelivery ? "Paket Servis – Müşteri Bilgisi" : IsDineIn ? "Masaya Müşteri (puan / veresiye)" : "Gel-Al – Müşteri (isteğe bağlı)";
+        // Puanla ödeme önceden planlanmaz (kasada müşterinin puanına bakılarak seçilir)
+        PaymentOptions = methods.Where(m => m.Kind != PaymentKindDto.Loyalty).Select(m => new PaymentOption(m.Id, m.Name, m.Kind)).ToList();
+        Consent = current?.HasConsent == true;
 
         if (current is not null)
         {
@@ -40,6 +43,11 @@ public sealed partial class DeliveryDialogViewModel : DialogViewModel, ISubmitTa
     }
 
     public bool IsDelivery { get; }
+    /// <summary>Masadaki hesaba müşteri bağlama: telefon zorunlu, adres / ödeme şekli sorulmaz.</summary>
+    public bool IsDineIn { get; }
+    public bool ShowSkip => !IsDelivery && !IsDineIn;
+    /// <summary>KVKK: müşteri, bilgilerinin kaydedilmesine onay verdi.</summary>
+    [ObservableProperty] public partial bool Consent { get; set; }
     public List<PaymentOption> PaymentOptions { get; }
     public ObservableCollection<CustomerDto> Matches { get; } = [];
 
@@ -121,11 +129,11 @@ public sealed partial class DeliveryDialogViewModel : DialogViewModel, ISubmitTa
     private void Ok()
     {
         var digits = new string(Phone.Where(char.IsAsciiDigit).ToArray());
-        if (IsDelivery)
+        if (IsDelivery || IsDineIn)
         {
             if (digits.Length < 10) { Error = "Telefon numarasını yazın (0532 123 45 67)."; return; }
             if (string.IsNullOrWhiteSpace(Name)) { Error = "Müşteri adını yazın."; return; }
-            if (string.IsNullOrWhiteSpace(Address)) { Error = "Adresi yazın."; return; }
+            if (IsDelivery && string.IsNullOrWhiteSpace(Address)) { Error = "Adresi yazın."; return; }
         }
         else if (digits.Length is > 0 and < 7) { Error = "Telefon numarası eksik."; return; }
 
@@ -138,11 +146,16 @@ public sealed partial class DeliveryDialogViewModel : DialogViewModel, ISubmitTa
 
         Close(new DeliveryInfo(
             NullIfEmpty(Name), digits.Length == 0 ? null : digits, NullIfEmpty(Address), NullIfEmpty(Directions),
-            SelectedPayment?.Id, changeFor));
+            IsDineIn ? null : SelectedPayment?.Id, changeFor, Consent ? true : null));
     }
 
     /// <summary>Gel-al'da bilgi girmeden devam.</summary>
-    [RelayCommand] private void Skip() => Close(new DeliveryInfo(null, null, null, null, null, null));
+    [RelayCommand]
+    private void Skip()
+    {
+        if (IsDineIn) Cancel();
+        else Close(new DeliveryInfo(null, null, null, null, null, null));
+    }
 
     private static string? NullIfEmpty(string s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 }
@@ -158,13 +171,20 @@ public sealed partial class PaymentOption(Guid id, string name, PaymentKindDto k
 /// <summary>Paket / gel-al siparişi başlatma (ana menü ve salon ekranından).</summary>
 public static class OrderStarter
 {
-    public static Task StartAsync(ShellViewModel shell, OrderTypeDto type) => shell.RunAsync(async () =>
+    /// <summary>
+    /// Yeni paket / gel-al siparişi. prefill: gelen aramadaki müşteri (Caller ID).
+    /// opened: sipariş açıldıktan sonra (örn. aramayı siparişe bağlamak, önceki siparişi tekrarlamak).
+    /// </summary>
+    public static Task StartAsync(ShellViewModel shell, OrderTypeDto type, DeliveryDto? prefill = null, Func<CheckDto, Task>? opened = null) => shell.RunAsync(async () =>
     {
         var api = shell.Session.Api;
         var methods = await api.GetAsync<List<AdminPaymentMethod>>("/api/payment-methods");
-        var info = await shell.ShowAsync<DeliveryInfo>(new DeliveryDialogViewModel(api, type, methods));
+        if (prefill is { PaymentMethodId: null } && type == OrderTypeDto.Delivery)
+            prefill = prefill with { PaymentMethodId = methods.FirstOrDefault(m => m.Kind == PaymentKindDto.Cash)?.Id };
+        var info = await shell.ShowAsync<DeliveryInfo>(new DeliveryDialogViewModel(api, type, methods, prefill));
         if (info is null) return;
         var check = await api.PostAsync<CheckDto>("/api/checks", new OpenCheckRequest(null, type, 1, info));
+        if (opened is not null) await opened(check);
         await shell.NavigateAsync(new OrderViewModel(shell, check.Id));
     });
 

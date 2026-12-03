@@ -35,6 +35,10 @@ public class HanciDbContext(DbContextOptions<HanciDbContext> options) : DbContex
     public DbSet<CheckItem> CheckItems => Set<CheckItem>();
     public DbSet<PaymentMethod> PaymentMethods => Set<PaymentMethod>();
     public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<CustomerTransaction> CustomerTransactions => Set<CustomerTransaction>();
+    public DbSet<CallLog> CallLogs => Set<CallLog>();
+    public DbSet<Reservation> Reservations => Set<Reservation>();
+    public DbSet<StaffShift> StaffShifts => Set<StaffShift>();
 
     // Kasa
     public DbSet<BusinessDay> BusinessDays => Set<BusinessDay>();

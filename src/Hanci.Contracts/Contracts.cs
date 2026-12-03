@@ -10,7 +10,8 @@ public enum DiscountTypeDto { Percent = 0, Amount = 1 }
 public enum TableStateDto { Free = 0, Occupied = 1, BillRequested = 2 }
 public enum TableShapeDto { Square = 0, Round = 1, Rectangle = 2 }
 public enum CashMovementTypeDto { In = 0, Out = 1 }
-public enum PaymentKindDto { Cash = 0, Card = 1, MealVoucher = 2, Other = 3 }
+/// <summary>OnAccount: veresiye (cari). Loyalty: sadakat puanı. İkisi de sadece müşterisi olan hesapta kullanılır.</summary>
+public enum PaymentKindDto { Cash = 0, Card = 1, MealVoucher = 2, Other = 3, OnAccount = 4, Loyalty = 5 }
 public enum PrinterConnectionDto { Network = 0, WindowsDriver = 1 }
 public enum TerminalTypeDto { Main = 0, Waiter = 1, KitchenDisplay = 2 }
 
@@ -36,6 +37,10 @@ public static class HubEvents
     public const string DayChanged = "DayChanged";
     public const string PrintFailed = "PrintFailed";         // (string message)
     public const string ServerUpdating = "ServerUpdating";   // (string newVersion): Ana PC güncelleniyor
+    public const string IncomingCall = "IncomingCall";       // (IncomingCallDto): telefon çalıyor (Caller ID)
+    public const string KitchenChanged = "KitchenChanged";   // mutfak ekranı fişleri değişti
+    public const string OrderReady = "OrderReady";           // (OrderReadyDto): mutfak "hazır" dedi
+    public const string ReservationsChanged = "ReservationsChanged";
 }
 
 // ── Bağlantı ve giriş ─────────────────────────────────────────────
@@ -57,7 +62,7 @@ public sealed record TableDto(
     Guid Id, Guid AreaId, string Name, int Capacity,
     double PosX, double PosY, double Width, double Height, TableShapeDto Shape,
     TableStateDto State, Guid? OpenCheckId, decimal? OpenTotal, string? WaiterName,
-    DateTimeOffset? OpenedAt, int? GuestCount);
+    DateTimeOffset? OpenedAt, int? GuestCount, string? ReservationText = null);
 
 // ── Menü ──────────────────────────────────────────────────────────
 
@@ -65,7 +70,8 @@ public sealed record MenuDto(
     Guid DefaultPriceListId,
     IReadOnlyList<CategoryDto> Categories,
     IReadOnlyList<ProductDto> Products,
-    IReadOnlyList<ModifierGroupDto> ModifierGroups);
+    IReadOnlyList<ModifierGroupDto> ModifierGroups,
+    IReadOnlyList<PriceScheduleDto>? Schedules = null);
 
 public sealed record CategoryDto(Guid Id, Guid? ParentId, string Name, string? Color, int SortOrder);
 
@@ -97,19 +103,22 @@ public sealed record CheckItemDto(
     DateTimeOffset CreatedAt, string? Reason);
 
 public sealed record DiscountDto(Guid Id, DiscountTypeDto Type, decimal Value, decimal Amount, string? Reason);
-public sealed record PaymentDto(Guid Id, string MethodName, decimal Amount, decimal? ChangeAmount, bool IsVoided, DateTimeOffset CreatedAt);
+public sealed record PaymentDto(Guid Id, string MethodName, decimal Amount, decimal? ChangeAmount, bool IsVoided, DateTimeOffset CreatedAt,
+    decimal Tip = 0, PaymentKindDto Kind = PaymentKindDto.Cash);
 
 public sealed record OpenCheckRequest(Guid? TableId, OrderTypeDto OrderType, int GuestCount, DeliveryInfo? Delivery = null);
 
 // ── Paket servis / gel-al müşteri ────────────────────────────────
 
 /// <summary>Sipariş alırken girilen müşteri bilgisi. Paket serviste ad, telefon ve adres zorunlu.</summary>
-public sealed record DeliveryInfo(string? Name, string? Phone, string? Address, string? Directions, Guid? PaymentMethodId, decimal? ChangeFor);
+/// <summary>Consent: KVKK onayı alındı (null = değişiklik yok).</summary>
+public sealed record DeliveryInfo(string? Name, string? Phone, string? Address, string? Directions, Guid? PaymentMethodId, decimal? ChangeFor, bool? Consent = null);
 /// <summary>Adisyondaki müşteri / teslimat bilgisi.</summary>
 public sealed record DeliveryDto(
     Guid? CustomerId, string? Name, string? Phone, string? Address, string? Directions,
     Guid? PaymentMethodId, string? PaymentMethodName, decimal? ChangeFor,
-    DateTimeOffset? DispatchedAt, string? CourierName, int CustomerOrderCount);
+    DateTimeOffset? DispatchedAt, string? CourierName, int CustomerOrderCount,
+    decimal LoyaltyPoints = 0, decimal AccountBalance = 0, decimal CreditLimit = 0, bool HasConsent = false);
 public sealed record CustomerDto(Guid Id, string Name, string Phone, string? Address, string? Directions, string? Note, int OrderCount, DateTimeOffset? LastOrderAt);
 public sealed record DispatchRequest(Guid? CourierId);
 public sealed record NewItem(Guid ProductId, Guid PortionId, decimal Quantity, IReadOnlyList<Guid> ModifierIds, string? Note);
@@ -125,7 +134,9 @@ public sealed record UpdateCheckRequest(int GuestCount, string? Note);
 public sealed record MoveTableRequest(Guid TargetTableId);
 public sealed record TransferItemsRequest(IReadOnlyList<ItemQuantity> Items, Guid TargetTableId);
 /// <summary>Items doluysa ürün bazlı hesap bölme: tutar bu kalemlerin payıdır.</summary>
-public sealed record PaymentRequest(Guid PaymentMethodId, decimal Amount, decimal? ReceivedAmount, IReadOnlyList<ItemQuantity>? Items);
+/// <summary>Tip: bahşiş (hesaba dahil değil). ApproverPin: veresiye için yetkili kişinin PIN'i.</summary>
+public sealed record PaymentRequest(Guid PaymentMethodId, decimal Amount, decimal? ReceivedAmount, IReadOnlyList<ItemQuantity>? Items,
+    decimal? Tip = null, string? ApproverPin = null);
 public sealed record ShareRequest(IReadOnlyList<ItemQuantity> Items);
 public sealed record ShareResponse(decimal Amount);
 
@@ -139,7 +150,8 @@ public sealed record CloseSessionRequest(decimal CountedCash);
 
 public sealed record SessionSummaryDto(
     Guid SessionId, string UserName, decimal OpeningAmount, decimal CashSales, decimal CashIn, decimal CashOut,
-    decimal ExpectedCash, decimal? CountedCash, decimal? Difference, IReadOnlyList<AmountLine> PaymentsByMethod);
+    decimal ExpectedCash, decimal? CountedCash, decimal? Difference, IReadOnlyList<AmountLine> PaymentsByMethod,
+    decimal CashTips = 0, decimal CashCollections = 0);
 
 public sealed record AmountLine(string Name, decimal Quantity, decimal Amount);
 
@@ -151,7 +163,9 @@ public sealed record DayReportDto(
     IReadOnlyList<AmountLine> PaymentsByMethod, IReadOnlyList<AmountLine> SalesByCategory,
     IReadOnlyList<AmountLine> TopProducts, IReadOnlyList<AmountLine> SalesByWaiter, IReadOnlyList<AmountLine> VatBreakdown,
     decimal ComplimentaryTotal, int ComplimentaryCount, decimal CancelledTotal, int CancelledCount,
-    IReadOnlyList<SessionSummaryDto> CashSessions);
+    IReadOnlyList<SessionSummaryDto> CashSessions,
+    IReadOnlyList<AmountLine>? TipsByWaiter = null, IReadOnlyList<CashMovementDto>? CashMovements = null,
+    decimal AccountSales = 0, decimal AccountCollections = 0, decimal PointsEarned = 0, decimal PointsSpent = 0);
 
 public sealed record DateRangeReportDto(DateOnly From, DateOnly To, decimal NetSales, int CheckCount, IReadOnlyList<AmountLine> SalesByDay,
     IReadOnlyList<AmountLine> TopProducts, IReadOnlyList<AmountLine> PaymentsByMethod);
@@ -179,12 +193,14 @@ public sealed record AdminUser(Guid Id, string FullName, string Username, Guid R
 public sealed record AdminRole(Guid Id, string Name, IReadOnlyList<string> Permissions);
 
 public sealed record AdminPrinter(Guid Id, string Name, PrinterConnectionDto Connection, string Address, int Port, int PaperWidthMm, Guid? FallbackPrinterId, bool IsActive);
-public sealed record AdminStation(Guid Id, string Name, Guid? PrinterId, bool IsActive);
+public sealed record AdminStation(Guid Id, string Name, Guid? PrinterId, bool IsActive, bool UsesKitchenDisplay = false);
 public sealed record AdminPaymentMethod(Guid Id, string Name, PaymentKindDto Kind, int SortOrder, bool IsActive);
 /// <summary>Müşteri kartı. OrderCount / TotalSpent / LastOrderAt sadece okunur (ödenmiş siparişlerden).</summary>
 public sealed record AdminCustomer(Guid Id, string Name, string Phone, string? Address, string? Directions, string? Note,
-    int OrderCount, decimal TotalSpent, DateTimeOffset? LastOrderAt);
-public sealed record AdminPriceList(Guid Id, string Name, bool IsDefault, bool IsActive);
+    int OrderCount, decimal TotalSpent, DateTimeOffset? LastOrderAt,
+    decimal AccountBalance = 0, decimal CreditLimit = 0, decimal LoyaltyPoints = 0, DateTimeOffset? ConsentAt = null);
+/// <summary>ActiveFrom/ActiveTo doluysa saatli liste (happy hour); ActiveDays: bit 0 = Pazartesi, 0 = her gün.</summary>
+public sealed record AdminPriceList(Guid Id, string Name, bool IsDefault, bool IsActive, TimeOnly? ActiveFrom = null, TimeOnly? ActiveTo = null, int ActiveDays = 0);
 public sealed record AdminTerminal(Guid Id, string Name, TerminalTypeDto Type, Guid? ReceiptPrinterId, DateTimeOffset? LastSeenAt, bool IsActive);
 
 /// <summary>Restoran ayarları. Anahtarlar: <see cref="SettingKeys"/>.</summary>
@@ -205,6 +221,16 @@ public static class SettingKeys
     public const string PrinterCodeTable = "Printing.CodeTable";
     /// <summary>Yeni sürümlerin arandığı adres (surum.json'un bulunduğu klasör/URL). Boşsa otomatik kontrol yapılmaz.</summary>
     public const string UpdateUrl = "Update.Url";
+    /// <summary>Yedeğin ikinci kopyası (USB bellek, başka disk, ağ klasörü). Boşsa kopyalanmaz.</summary>
+    public const string BackupCopyFolder = "Backup.CopyFolder";
+    /// <summary>"1": nakit ödeme alınınca fiş yazıcısına bağlı para çekmecesi açılır.</summary>
+    public const string OpenDrawerOnCash = "Printing.OpenDrawerOnCash";
+    /// <summary>Sadakat: harcamanın yüzde kaçı puan olarak kazanılır (0 = kapalı). 1 puan = 1 ₺.</summary>
+    public const string LoyaltyPercent = "Loyalty.Percent";
+    /// <summary>Santral / Caller ID cihazının arama bildirirken kullandığı gizli anahtar. Boşsa dışarıdan bildirim kabul edilmez.</summary>
+    public const string CallerIdKey = "CallerId.Key";
+    /// <summary>Personel primi: satışın yüzdesi (0 = prim hesaplanmaz).</summary>
+    public const string StaffBonusPercent = "Staff.BonusPercent";
 }
 
 public static class Permissions
@@ -223,6 +249,8 @@ public static class Permissions
     public const string ManageUsers = "ManageUsers";
     public const string ManageSettings = "ManageSettings";
     public const string ManageStock = "ManageStock";
+    public const string ManageCustomerAccounts = "ManageCustomerAccounts";
+    public const string ManageReservations = "ManageReservations";
 
     public static readonly IReadOnlyDictionary<string, string> TurkishNames = new Dictionary<string, string>
     {
@@ -240,5 +268,7 @@ public static class Permissions
         [ManageUsers] = "Personel yönetimi",
         [ManageSettings] = "Ayarlar",
         [ManageStock] = "Stok yönetimi",
+        [ManageCustomerAccounts] = "Veresiye ve tahsilat",
+        [ManageReservations] = "Rezervasyon",
     };
 }

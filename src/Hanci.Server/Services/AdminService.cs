@@ -355,7 +355,7 @@ public sealed class AdminService(HanciDbContext db, AuditService audit, Notifier
 
     public async Task<List<AdminStation>> StationsAsync(CancellationToken ct) =>
         await db.PreparationStations.AsNoTracking().Where(x => x.DeletedAt == null).OrderBy(s => s.Name)
-            .Select(s => new AdminStation(s.Id, s.Name, s.PrinterId, s.IsActive)).ToListAsync(ct);
+            .Select(s => new AdminStation(s.Id, s.Name, s.PrinterId, s.IsActive, s.UsesKitchenDisplay)).ToListAsync(ct);
 
     public async Task<Guid> SaveStationAsync(AdminStation dto, CancellationToken ct)
     {
@@ -363,6 +363,7 @@ public sealed class AdminService(HanciDbContext db, AuditService audit, Notifier
         s.Name = Required(dto.Name, "Hazırlama yeri adı");
         s.PrinterId = dto.PrinterId;
         s.IsActive = dto.IsActive;
+        s.UsesKitchenDisplay = dto.UsesKitchenDisplay;
         await CommitAsync("Station.Saved", s.Id, dto, ct, menu: true);
         return s.Id;
     }
@@ -400,7 +401,7 @@ public sealed class AdminService(HanciDbContext db, AuditService audit, Notifier
 
     public async Task<List<AdminPriceList>> PriceListsAsync(CancellationToken ct) =>
         await db.PriceLists.AsNoTracking().Where(x => x.DeletedAt == null).OrderByDescending(p => p.IsDefault).ThenBy(p => p.Name)
-            .Select(p => new AdminPriceList(p.Id, p.Name, p.IsDefault, p.IsActive)).ToListAsync(ct);
+            .Select(p => new AdminPriceList(p.Id, p.Name, p.IsDefault, p.IsActive, p.ActiveFrom, p.ActiveTo, p.ActiveDays)).ToListAsync(ct);
 
     public async Task<Guid> SavePriceListAsync(AdminPriceList dto, CancellationToken ct)
     {
@@ -412,9 +413,17 @@ public sealed class AdminService(HanciDbContext db, AuditService audit, Notifier
             // Önce eskisini kaldır (tek varsayılan kuralı veritabanında da var).
             await db.PriceLists.Where(x => x.IsDefault).ExecuteUpdateAsync(s => s.SetProperty(x => x.IsDefault, false), ct);
         }
+        if ((dto.ActiveFrom is null) != (dto.ActiveTo is null))
+            throw new BusinessException("Saatli liste için hem başlangıç hem bitiş saati yazılmalı (ya da ikisi de boş bırakılmalı).");
+        if (dto.IsDefault && dto.ActiveFrom is not null)
+            throw new BusinessException("Varsayılan liste saatli olamaz. Happy hour için ayrı bir liste açın.");
+        if (dto.ActiveDays is < 0 or > 0x7F) throw new BusinessException("Gün seçimi geçersiz.");
         p.Name = Required(dto.Name, "Liste adı");
         p.IsDefault = dto.IsDefault;
         p.IsActive = dto.IsActive;
+        p.ActiveFrom = dto.ActiveFrom;
+        p.ActiveTo = dto.ActiveTo;
+        p.ActiveDays = dto.ActiveFrom is null ? 0 : dto.ActiveDays;
         await CommitAsync("PriceList.Saved", p.Id, dto, ct, menu: true);
         return p.Id;
     }
@@ -591,7 +600,7 @@ public sealed class AdminService(HanciDbContext db, AuditService audit, Notifier
             .Select(c => new AdminCustomer(c.Id, c.Name, c.Phone, c.Address, c.Directions, c.Note,
                 db.Checks.Count(k => k.CustomerId == c.Id && k.Status == CheckStatus.Paid),
                 db.Checks.Where(k => k.CustomerId == c.Id && k.Status == CheckStatus.Paid).Sum(k => (decimal?)k.Total) ?? 0,
-                c.LastOrderAt))
+                c.LastOrderAt, c.AccountBalance, c.CreditLimit, c.LoyaltyPoints, c.ConsentAt))
             .ToListAsync(ct);
         return list;
     }
@@ -608,8 +617,53 @@ public sealed class AdminService(HanciDbContext db, AuditService audit, Notifier
         c.Address = string.IsNullOrWhiteSpace(dto.Address) ? null : dto.Address.Trim();
         c.Directions = string.IsNullOrWhiteSpace(dto.Directions) ? null : dto.Directions.Trim();
         c.Note = string.IsNullOrWhiteSpace(dto.Note) ? null : dto.Note.Trim();
+        c.ConsentAt = dto.ConsentAt is null ? null : c.ConsentAt ?? DateTimeOffset.UtcNow;
         await CommitAsync("Customer.Saved", c.Id, new { c.Name, c.Phone }, ct);
         return c.Id;
+    }
+
+    /// <summary>
+    /// KVKK "verilerimi silin" talebi: müşterinin adı, telefonu ve adresi kartından, geçmiş siparişlerinden,
+    /// rezervasyonlarından ve arama kayıtlarından silinir. Tutarlar raporlarda kalır (kişiyle bağı kalmaz).
+    /// </summary>
+    public async Task<string> ForgetCustomerAsync(Guid id, ForgetCustomerRequest r, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(r.Reason)) throw new BusinessException("Silme sebebi yazılmalı (örn. \"Müşteri talebi\").");
+        var c = await db.Customers.FirstOrDefaultAsync(x => x.Id == id && x.DeletedAt == null, ct) ?? throw new NotFoundException("Müşteri");
+        if (await db.Checks.AnyAsync(k => k.CustomerId == id && k.Status == CheckStatus.Open, ct))
+            throw new BusinessException("Müşterinin açık siparişi var. Sipariş kapandıktan sonra silin.");
+        if (c.AccountBalance != 0) throw new BusinessException($"Müşterinin {c.AccountBalance:N2} ₺ cari bakiyesi var. Önce hesabı kapatın.");
+
+        var phone = c.Phone;
+        const string anonymous = "Silinmiş müşteri";
+        await db.Checks.Where(k => k.CustomerId == id || k.CustomerPhone == phone).ExecuteUpdateAsync(s => s
+            .SetProperty(k => k.CustomerName, anonymous).SetProperty(k => k.CustomerPhone, (string?)null)
+            .SetProperty(k => k.DeliveryAddress, (string?)null).SetProperty(k => k.DeliveryDirections, (string?)null), ct);
+        await db.Reservations.Where(x => x.CustomerId == id || x.Phone == phone).ExecuteUpdateAsync(s => s
+            .SetProperty(x => x.CustomerName, anonymous).SetProperty(x => x.Phone, (string?)null).SetProperty(x => x.Note, (string?)null), ct);
+        await db.CallLogs.Where(x => x.CustomerId == id || x.Phone == phone).ExecuteUpdateAsync(s => s
+            .SetProperty(x => x.Phone, (string?)null).SetProperty(x => x.CustomerId, (Guid?)null), ct);
+        // İşlem kaydı ayrıntılarında geçen telefon / ad da silinir (kayıt kendisi, yani "ne yapıldı" kalır).
+        var namePattern = "%" + c.Name.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+        var phonePattern = "%" + phone + "%";
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $$"""
+            UPDATE audit_logs SET details_json = '{"kvkk": "silindi"}'::jsonb
+            WHERE entity_type IN ('Check', 'Customer', 'CallLog', 'Reservation')
+              AND (details_json::text LIKE {{phonePattern}} OR (length({{c.Name}}) >= 3 AND details_json::text LIKE {{namePattern}}))
+            """, ct);
+
+        c.Name = anonymous;
+        c.Phone = "x" + c.Id.ToString("N")[..12]; // benzersiz, numara değil
+        c.Address = null;
+        c.Directions = null;
+        c.Note = null;
+        c.ConsentAt = null;
+        c.LoyaltyPoints = 0;
+        c.DeletedAt = DateTimeOffset.UtcNow;
+        // Kişisel veri işlem kaydına yazılmaz; sadece silindiği bilgisi.
+        await CommitAsync("Customer.Forgotten", c.Id, new { Reason = r.Reason.Trim() }, ct);
+        return "Müşterinin kişisel bilgileri silindi. Satış tutarları raporlarda isimsiz olarak kalır.";
     }
 
     public async Task<string> DeleteCustomerAsync(Guid id, CancellationToken ct)

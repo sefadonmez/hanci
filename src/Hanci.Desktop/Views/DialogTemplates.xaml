@@ -271,7 +271,7 @@
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                     <Button Content="Vazgeç" Command="{Binding CancelCommand}" MinWidth="120"/>
                     <Button Content="Bilgisiz devam" Command="{Binding SkipCommand}" MinWidth="150"
-                            Visibility="{Binding IsDelivery, Converter={StaticResource InvBoolToVis}}"/>
+                            Visibility="{Binding ShowSkip, Converter={StaticResource BoolToVis}}"/>
                     <Button Content="✔  Siparişe geç" Command="{Binding OkCommand}" Style="{StaticResource PrimaryButton}" MinWidth="190"/>
                 </StackPanel>
             </DockPanel>
@@ -289,6 +289,10 @@
                                Visibility="{Binding CustomerInfo, Converter={StaticResource HasValueToVis}}"/>
                     <TextBlock Text="Ad Soyad" Style="{StaticResource Muted}"/>
                     <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"/>
+                    <CheckBox IsChecked="{Binding Consent}" Margin="0,2,0,8" VerticalContentAlignment="Center"
+                              ToolTip="6698 sayılı KVKK: müşteriye bilgilerinin sipariş ve kampanya için saklanacağı söylendi, onay verdi">
+                        <TextBlock Text="Müşteri bilgilerinin kaydedilmesine onay verdi (KVKK)" FontSize="14" TextWrapping="Wrap"/>
+                    </CheckBox>
                     <StackPanel Visibility="{Binding IsDelivery, Converter={StaticResource BoolToVis}}">
                         <TextBlock Text="Adres" Style="{StaticResource Muted}"/>
                         <TextBox Text="{Binding Address, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="84" VerticalContentAlignment="Top"/>

@@ -1,0 +1,16 @@
+﻿• Caller ID: telefon çalınca arayan müşteri, adresi, puanı ve son siparişleri ekrana gelir; "Aynısını tekrarla" ile önceki sipariş tek dokunuşla açılır. Siparişe dönmeyen aramalar listelenir.
+• Veresiye (cari hesap): müşteriye limit verilir, hesap veresiyeye yazılır, borç tahsil edilir. Kasa > Veresiye Defteri.
+• Sadakat puanı: müşteri harcamasının ayarlanan yüzdesi kadar puan kazanır, puanla ödeme yapabilir.
+• Bahşiş: ödeme alırken bahşiş girilir; gün sonunda garsona göre listelenir.
+• Mutfak ekranı: siparişler mutfaktaki ekranda kart olarak görünür, "Hazır" deyince garsona bildirim gider.
+• Rezervasyon defteri: masa ayırma, çakışma uyarısı, salon planında yaklaşan rezervasyon, "Geldi" ile masayı açma.
+• Happy hour: fiyat listesine saat ve gün verilince o saatlerde otomatik uygulanır.
+• Toplu fiyat güncelleme: kategori veya tüm menüye yüzde / tutar zammı, önizlemeli ve yuvarlamalı.
+• Excel'den menü alma: .xlsx veya .csv dosyasından kategori, ürün, porsiyon ve fiyat; önce önizleme.
+• Para çekmecesi: nakit ödemede otomatik açılır; Kasa ekranında "Çekmeceyi Aç".
+• Gider defteri: kasa giriş/çıkışları kasa ekranında ve gün sonu raporunda.
+• Yedeğin ikinci kopyası: USB bellek veya ikinci diske otomatik kopya; yedek durumu ve son yedekler ayarlarda görünür.
+• Mesai: personel giriş ekranından PIN ile işe giriş/çıkış yapar.
+• Yeni raporlar: personel satış, bahşiş, mesai ve prim; saat ve güne göre yoğunluk, az satan ürünler, önceki dönemle karşılaştırma.
+• KVKK: müşteri onayı kaydı ve "verilerimi silin" talebinde müşteri bilgisinin her yerden silinmesi.
+• Masadaki hesaba müşteri bağlama (puan / veresiye için) ve dokunmatik ekranda ekran klavyesi düğmesi (⌨).

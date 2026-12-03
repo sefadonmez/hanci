@@ -51,6 +51,7 @@ public sealed class BackupService(IConfiguration config, SettingsService setting
             LastBackup = new BackupResult(file, new FileInfo(file).Length, DateTimeOffset.Now);
             LastError = null;
             logger.LogInformation("Yedek alındı: {File}", file);
+            await CopyAsync(file, ct);
             return LastBackup;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -79,6 +80,55 @@ public sealed class BackupService(IConfiguration config, SettingsService setting
             ?? throw new BusinessException("pg_dump.exe bulunamadı. Ayarlar > Yedekleme > pg_dump yolu girilmeli.");
     }
 
+    public string? CopyError { get; private set; }
+    public DateTimeOffset? LastCopyAt { get; private set; }
+
+    /// <summary>
+    /// İkinci kopya (USB bellek, başka disk, ağ klasörü): bilgisayarın diski bozulursa yedek de gitmesin.
+    /// Kopyalanamazsa (USB takılı değil) yedek yine geçerlidir; hata ekranda gösterilir.
+    /// </summary>
+    private async Task CopyAsync(string file, CancellationToken ct)
+    {
+        var target = (await settings.GetAsync(SettingKeys.BackupCopyFolder, ct)).Trim();
+        if (target.Length == 0) { CopyError = null; return; }
+        try
+        {
+            Directory.CreateDirectory(target);
+            var dest = Path.Combine(target, Path.GetFileName(file));
+            var temp = dest + ".kopyalaniyor";
+            await using (var src = File.OpenRead(file))
+            await using (var dst = File.Create(temp))
+                await src.CopyToAsync(dst, ct);
+            File.Move(temp, dest, overwrite: true);
+            await CleanupAsync(target, ct);
+            CopyError = null;
+            LastCopyAt = DateTimeOffset.Now;
+            logger.LogInformation("Yedeğin kopyası: {File}", dest);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
+        {
+            CopyError = $"İkinci kopya alınamadı ({target}): {ex.Message}";
+            logger.LogWarning(ex, "Yedeğin ikinci kopyası alınamadı: {Target}", target);
+        }
+    }
+
+    /// <summary>Klasördeki yedekler (en yeni önce). Program yeniden başlasa da son yedek buradan görünür.</summary>
+    public async Task<BackupStatusDto> GetStatusAsync(CancellationToken ct)
+    {
+        var folder = await settings.GetAsync(SettingKeys.BackupFolder, ct);
+        var copy = (await settings.GetAsync(SettingKeys.BackupCopyFolder, ct)).Trim();
+        List<BackupFileDto> files = [];
+        try
+        {
+            if (Directory.Exists(folder))
+                files = Directory.EnumerateFiles(folder, "hanci-*.backup").Select(f => new FileInfo(f))
+                    .OrderByDescending(f => f.LastWriteTimeUtc).Take(10)
+                    .Select(f => new BackupFileDto(f.Name, f.Length, new DateTimeOffset(f.LastWriteTimeUtc))).ToList();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { logger.LogWarning(ex, "Yedek klasörü okunamadı."); }
+        return new BackupStatusDto(folder, copy.Length == 0 ? null : copy, files.FirstOrDefault(), LastError, CopyError, LastCopyAt, files);
+    }
+
     private async Task CleanupAsync(string folder, CancellationToken ct)
     {
         var keepDays = (int)await settings.GetDecimalAsync(SettingKeys.BackupKeepDays, ct);
@@ -101,6 +151,14 @@ public sealed class BackupWorker(BackupService backup, SettingsService settings,
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         DateOnly? lastRun = null;
+        try
+        {
+            // Program gün içinde yeniden başladıysa ve bugünün yedeği zaten varsa tekrar alınmaz.
+            if ((await backup.GetStatusAsync(stoppingToken)).Last is { } last && DateOnly.FromDateTime(last.At.LocalDateTime) == DateOnly.FromDateTime(DateTime.Now))
+                lastRun = DateOnly.FromDateTime(DateTime.Now);
+        }
+        catch (Exception ex) when (!stoppingToken.IsCancellationRequested) { logger.LogWarning(ex, "Yedek durumu okunamadı."); }
+
         while (!stoppingToken.IsCancellationRequested)
         {
             try

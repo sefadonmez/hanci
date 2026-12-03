@@ -62,6 +62,14 @@ public class PriceList : Entity, IDeactivatable
 {
     public required string Name { get; set; }
     public bool IsDefault { get; set; }
+    /// <summary>
+    /// Saatli fiyat (happy hour): doluysa bu liste sadece bu saatlerde ve günlerde geçerlidir.
+    /// O sırada eklenen ürünler, bu listede fiyatı varsa bu fiyattan satılır.
+    /// </summary>
+    public TimeOnly? ActiveFrom { get; set; }
+    public TimeOnly? ActiveTo { get; set; }
+    /// <summary>Geçerli günler: bit 0 = Pazartesi … bit 6 = Pazar. 0 = her gün.</summary>
+    public int ActiveDays { get; set; }
     public bool IsActive { get; set; } = true;
     public DateTimeOffset? DeletedAt { get; set; }
 }

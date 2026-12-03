@@ -34,4 +34,8 @@ public sealed class Notifier(IHubContext<PosHub> hub, ILogger<Notifier> logger)
     public Task DayChangedAsync() => Send(HubEvents.DayChanged);
     public Task PrintFailedAsync(string message) => Send(HubEvents.PrintFailed, message);
     public Task ServerUpdatingAsync(string version) => Send(HubEvents.ServerUpdating, version);
+    public Task KitchenChangedAsync() => Send(HubEvents.KitchenChanged);
+    public Task OrderReadyAsync(OrderReadyDto ready) => Send(HubEvents.OrderReady, ready);
+    public Task IncomingCallAsync(IncomingCallDto call) => Send(HubEvents.IncomingCall, call);
+    public Task ReservationsChangedAsync() => Send(HubEvents.ReservationsChanged);
 }

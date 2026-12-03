@@ -20,7 +20,7 @@ public sealed partial class OrderViewModel(ShellViewModel shell, Guid checkId) :
     public ObservableCollection<ProductDto> Products { get; } = [];
 
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Header), nameof(HasPending), nameof(CanPay), nameof(HasCustomerPanel),
-        nameof(IsDelivery), nameof(CustomerLine), nameof(AddressLine), nameof(PaymentLine), nameof(DispatchText))]
+        nameof(IsDelivery), nameof(CustomerLine), nameof(AddressLine), nameof(PaymentLine), nameof(DispatchText), nameof(CanAttachCustomer))]
     public partial CheckDto? Check { get; set; }
 
     [ObservableProperty] public partial CheckItemDto? SelectedItem { get; set; }
@@ -37,10 +37,13 @@ public sealed partial class OrderViewModel(ShellViewModel shell, Guid checkId) :
     public bool CanPay => Session.Can(Permissions.TakePayment);
 
     // ── Paket / gel-al müşteri şeridi ─────────────────────────────
-    public bool HasCustomerPanel => Check is { TableId: null };
+    public bool HasCustomerPanel => Check is { TableId: null } || Check?.Delivery?.CustomerId is not null;
+    /// <summary>Masadaki hesaba müşteri bağlanabilir (puan kazanma / veresiye için).</summary>
+    public bool CanAttachCustomer => Check is { TableId: not null } && Check.Delivery?.CustomerId is null;
     public bool IsDelivery => Check?.OrderType == OrderTypeDto.Delivery;
     public string CustomerLine => Check?.Delivery is { } d && (d.Name ?? d.Phone) is not null
         ? $"👤 {d.Name}{(d.Phone is { } p ? "  ·  ☎ " + FormatPhone(p) : "")}{(d.CustomerOrderCount > 1 ? $"  ·  {d.CustomerOrderCount}. sipariş" : "")}"
+          + (d.LoyaltyPoints > 0 ? $"  ·  ⭐ {d.LoyaltyPoints:N2} puan" : "") + (d.AccountBalance > 0 ? $"  ·  borç {d.AccountBalance:N2} ₺" : "")
         : "Müşteri bilgisi yok (dokunun)";
     public string? AddressLine => Check?.Delivery is { Address: { } a } d ? "📍 " + a + (d.Directions is { } dir ? "  (" + dir + ")" : "") : null;
     public string? PaymentLine => Check?.Delivery is { } d && IsDelivery
@@ -54,7 +57,7 @@ public sealed partial class OrderViewModel(ShellViewModel shell, Guid checkId) :
     [RelayCommand]
     private async Task EditCustomerAsync()
     {
-        if (Check is null || Check.TableId is not null) return;
+        if (Check is null) return;
         if (await OrderStarter.EditAsync(Shell, Check) is { } updated) Apply(updated);
     }
 

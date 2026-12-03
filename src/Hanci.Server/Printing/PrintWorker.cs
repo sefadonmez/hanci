@@ -82,6 +82,15 @@ public sealed class PrintWorker(IServiceScopeFactory scopes, PrintQueue queue, I
             var primary = station.Printer is { IsActive: true } p ? p : null;
             var fallback = primary?.FallbackPrinter is { IsActive: true } f ? f : null;
 
+            if (primary is null && station.UsesKitchenDisplay)
+            {
+                // Sadece mutfak ekranı kullanılıyor: basılacak bir şey yok, fiş ekranda.
+                ticket.PrintStatus = PrintStatus.Printed;
+                ticket.LastError = null;
+                await db.SaveChangesAsync(ct);
+                continue;
+            }
+
             if (primary is null)
             {
                 ticket.PrintStatus = PrintStatus.Failed;

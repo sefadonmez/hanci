@@ -24,6 +24,11 @@ public sealed class SettingsService(IServiceScopeFactory scopes)
         [SettingKeys.PrinterCodeTable] = "13",
         // GitHub Releases: "latest" her zaman en son sürümü gösterir (surum.json, imzası ve kurulum dosyası)
         [SettingKeys.UpdateUrl] = "https://github.com/sefadonmez/hanci/releases/latest/download/",
+        [SettingKeys.BackupCopyFolder] = "",
+        [SettingKeys.OpenDrawerOnCash] = "1",
+        [SettingKeys.LoyaltyPercent] = "0",
+        [SettingKeys.CallerIdKey] = "",
+        [SettingKeys.StaffBonusPercent] = "0",
     };
 
     private volatile IReadOnlyDictionary<string, string>? _cache;
@@ -54,11 +59,17 @@ public sealed class SettingsService(IServiceScopeFactory scopes)
         foreach (var (key, value) in values)
         {
             if (!Defaults.ContainsKey(key)) throw new Infrastructure.BusinessException($"Bilinmeyen ayar: {key}");
-            if (key is SettingKeys.ServiceChargePercent or SettingKeys.CoverChargePerGuest or SettingKeys.BackupKeepDays
-                && (!decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out var n) || n < 0))
+            if (key is SettingKeys.ServiceChargePercent or SettingKeys.CoverChargePerGuest or SettingKeys.BackupKeepDays or SettingKeys.LoyaltyPercent or SettingKeys.StaffBonusPercent
+                &&(!decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out var n) || n < 0))
                 throw new Infrastructure.BusinessException($"Geçersiz sayı: {key} = {value} (ondalık ayıracı nokta olmalı).");
             if (key == SettingKeys.BackupTime && !TimeOnly.TryParseExact(value, "HH:mm", out _))
                 throw new Infrastructure.BusinessException("Yedekleme saati SS:dd biçiminde olmalı, örn. 04:00");
+            if (key == SettingKeys.OpenDrawerOnCash && value is not ("0" or "1"))
+                throw new Infrastructure.BusinessException("Çekmece ayarı 0 (kapalı) veya 1 (açık) olmalı.");
+            if (key == SettingKeys.LoyaltyPercent && decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out var lp) && lp > 50)
+                throw new Infrastructure.BusinessException("Puan oranı en fazla %50 olabilir.");
+            if (key == SettingKeys.CallerIdKey && value.Length is > 0 and < 12)
+                throw new Infrastructure.BusinessException("Caller ID anahtarı en az 12 karakter olmalı (boş bırakılırsa dışarıdan bildirim kapalıdır).");
 
             var existing = await db.Settings.FindAsync([key], ct);
             if (existing is null) db.Settings.Add(new Setting { Key = key, Value = value });

@@ -146,6 +146,10 @@
                         <ComboBox DockPanel.Dock="Top" ItemsSource="{Binding ProductFilterOptions}" DisplayMemberPath="Text" SelectedValuePath="Value"
                                   SelectedValue="{Binding ProductCategoryFilter}" Margin="0,0,0,6"/>
                         <Button DockPanel.Dock="Top" Content="+ Yeni Ürün" Command="{Binding NewProductCommand}" Style="{StaticResource AccentButton}"/>
+                        <UniformGrid DockPanel.Dock="Top" Columns="2">
+                            <Button Content="％ Toplu Fiyat" Command="{Binding BulkPriceCommand}" ToolTip="Kategori veya tüm menü fiyatlarını yüzde / tutar olarak değiştir"/>
+                            <Button Content="Excel'den Al" Command="{Binding ImportMenuCommand}" ToolTip="Menüyü Excel / CSV dosyasından toplu yükle"/>
+                        </UniformGrid>
                         <ListBox ItemsSource="{Binding FilteredProducts}" SelectedItem="{Binding SelectedProduct}" FontSize="15">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
@@ -493,7 +497,7 @@
                             <Button Content="+ Hazırlık Yeri" Command="{Binding AddStationCommand}"/>
                             <Button Content="Kaydet" Command="{Binding SaveStationsCommand}" Style="{StaticResource PrimaryButton}"/>
                         </StackPanel>
-                        <TextBlock Text="Örn. Mutfak, Bar, Tatlı. İçecekler Bar'a, yemekler Mutfak'a gider; kategori veya üründen seçilir." Style="{StaticResource Muted}" Margin="0,0,0,4"/>
+                        <TextBlock Text="Örn. Mutfak, Bar, Tatlı. İçecekler Bar'a, yemekler Mutfak'a gider; kategori veya üründen seçilir. &quot;Mutfak ekranı&quot; işaretliyse fişler ekranda da görünür (yazıcı seçilmezse sadece ekranda)." Style="{StaticResource Muted}" Margin="0,0,0,4" TextWrapping="Wrap"/>
                         <DataGrid ItemsSource="{Binding Stations}" Style="{StaticResource EditGrid}" MinHeight="100">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="Ad" Binding="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
@@ -505,6 +509,7 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
+                                <DataGridCheckBoxColumn Header="Mutfak ekranı" Binding="{Binding UsesKitchenDisplay, UpdateSourceTrigger=PropertyChanged}" Width="110"/>
                                 <DataGridCheckBoxColumn Header="Aktif" Binding="{Binding IsActive, UpdateSourceTrigger=PropertyChanged}" Width="60"/>
                                 <DataGridTemplateColumn Width="70">
                                     <DataGridTemplateColumn.CellTemplate>
@@ -614,11 +619,20 @@
                             <Button Content="Kaydet" Command="{Binding SavePriceListsCommand}" Style="{StaticResource PrimaryButton}"/>
                         </StackPanel>
                         <TextBlock DockPanel.Dock="Bottom" TextWrapping="Wrap" Style="{StaticResource Muted}" Margin="0,8,0,0"
-                                   Text="Örn. Bahçe veya Paket için farklı fiyat. Salona fiyat listesi atanır; ürün fiyatları Ürünler sekmesinden liste seçilerek girilir."/>
+                                   Text="Örn. Bahçe veya Paket için farklı fiyat. Salona fiyat listesi atanır; ürün fiyatları Ürünler sekmesinden liste seçilerek girilir.&#x0a;Happy hour: Başlangıç/Bitiş saati yazılan liste o saatlerde (gün seçilmezse her gün) tüm adisyonlarda geçerli olur; listede fiyatı olmayan ürün normal fiyatından satılır."/>
                         <DataGrid ItemsSource="{Binding PriceLists}" Style="{StaticResource EditGrid}">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="Ad" Binding="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
-                                <DataGridCheckBoxColumn Header="Varsayılan" Binding="{Binding IsDefault, UpdateSourceTrigger=PropertyChanged}" Width="90"/>
+                                <DataGridTextColumn Header="Ad" Binding="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Width="*" MinWidth="120"/>
+                                <DataGridTextColumn Header="Başl." Binding="{Binding StartText, UpdateSourceTrigger=PropertyChanged}" Width="62"/>
+                                <DataGridTextColumn Header="Bitiş" Binding="{Binding EndText, UpdateSourceTrigger=PropertyChanged}" Width="62"/>
+                                <DataGridCheckBoxColumn Header="Pt" Binding="{Binding D0, UpdateSourceTrigger=PropertyChanged}" Width="32"/>
+                                <DataGridCheckBoxColumn Header="Sa" Binding="{Binding D1, UpdateSourceTrigger=PropertyChanged}" Width="32"/>
+                                <DataGridCheckBoxColumn Header="Ça" Binding="{Binding D2, UpdateSourceTrigger=PropertyChanged}" Width="32"/>
+                                <DataGridCheckBoxColumn Header="Pe" Binding="{Binding D3, UpdateSourceTrigger=PropertyChanged}" Width="32"/>
+                                <DataGridCheckBoxColumn Header="Cu" Binding="{Binding D4, UpdateSourceTrigger=PropertyChanged}" Width="32"/>
+                                <DataGridCheckBoxColumn Header="Ct" Binding="{Binding D5, UpdateSourceTrigger=PropertyChanged}" Width="32"/>
+                                <DataGridCheckBoxColumn Header="Pz" Binding="{Binding D6, UpdateSourceTrigger=PropertyChanged}" Width="32"/>
+                                <DataGridCheckBoxColumn Header="Vars." Binding="{Binding IsDefault, UpdateSourceTrigger=PropertyChanged}" Width="50"/>
                                 <DataGridCheckBoxColumn Header="Aktif" Binding="{Binding IsActive, UpdateSourceTrigger=PropertyChanged}" Width="60"/>
                                 <DataGridTemplateColumn Width="70">
                                     <DataGridTemplateColumn.CellTemplate>
@@ -648,7 +662,7 @@
                         </TextBox>
                     </DockPanel>
                     <TextBlock DockPanel.Dock="Bottom" TextWrapping="Wrap" Style="{StaticResource Muted}" Margin="0,8,0,0"
-                               Text="Paket siparişte telefon yazılınca müşteri buradan bulunur ve adresi otomatik gelir. Yeni numaralar siparişte otomatik kaydedilir. Sipariş sayısı ve toplam, ödenmiş siparişlerden hesaplanır."/>
+                               Text="Paket siparişte telefon yazılınca müşteri buradan bulunur ve adresi otomatik gelir. Yeni numaralar siparişte otomatik kaydedilir. Sipariş sayısı ve toplam, ödenmiş siparişlerden hesaplanır.&#x0a;Hesap: veresiye limiti, borç tahsilatı ve puanlar. KVKK Sil: müşteri &quot;verilerimi silin&quot; derse adı, telefonu ve adresi her yerden silinir (tutarlar raporda kalır)."/>
                     <DataGrid ItemsSource="{Binding Customers}" Style="{StaticResource EditGrid}">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Ad Soyad" Binding="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Width="190"/>
@@ -657,12 +671,21 @@
                             <DataGridTextColumn Header="Tarif" Binding="{Binding Directions, UpdateSourceTrigger=PropertyChanged}" Width="170"/>
                             <DataGridTextColumn Header="Not" Binding="{Binding Note, UpdateSourceTrigger=PropertyChanged}" Width="150"/>
                             <DataGridTextColumn Header="Sipariş" Binding="{Binding OrderCount}" IsReadOnly="True" Width="70"/>
-                            <DataGridTextColumn Header="Toplam" Binding="{Binding TotalSpent, Converter={StaticResource Money}}" IsReadOnly="True" Width="110"/>
+                            <DataGridTextColumn Header="Toplam" Binding="{Binding TotalSpent, Converter={StaticResource Money}}" IsReadOnly="True" Width="100"/>
                             <DataGridTextColumn Header="Son sipariş" Binding="{Binding LastOrderAt, Converter={StaticResource LocalTime}}" IsReadOnly="True" Width="130"/>
-                            <DataGridTemplateColumn Width="70">
+                            <DataGridTextColumn Header="Borç" Binding="{Binding AccountBalance, Converter={StaticResource Money}}" IsReadOnly="True" Width="95"/>
+                            <DataGridTextColumn Header="Puan" Binding="{Binding LoyaltyPoints, StringFormat=N2}" IsReadOnly="True" Width="70"/>
+                            <DataGridCheckBoxColumn Header="KVKK onayı" Binding="{Binding HasConsent, UpdateSourceTrigger=PropertyChanged}" Width="90"/>
+                            <DataGridTemplateColumn Width="190">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <Button Content="Sil" Style="{StaticResource RowDeleteButton}" Command="{Binding DataContext.DeleteCustomerCommand, ElementName=Root}" CommandParameter="{Binding}"/>
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Content="Hesap" Style="{StaticResource RowDeleteButton}" Foreground="{StaticResource PrimaryBrush}" ToolTip="Veresiye, tahsilat, puan"
+                                                    Command="{Binding DataContext.OpenCustomerAccountCommand, ElementName=Root}" CommandParameter="{Binding}"/>
+                                            <Button Content="KVKK Sil" Style="{StaticResource RowDeleteButton}" ToolTip="Kişisel verileri her yerden sil (geri alınamaz)"
+                                                    Command="{Binding DataContext.ForgetCustomerCommand, ElementName=Root}" CommandParameter="{Binding}"/>
+                                            <Button Content="Sil" Style="{StaticResource RowDeleteButton}" Command="{Binding DataContext.DeleteCustomerCommand, ElementName=Root}" CommandParameter="{Binding}"/>
+                                        </StackPanel>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
@@ -696,7 +719,25 @@
                         <TextBlock Text="Yedekleme" Style="{StaticResource Title}" Margin="0,24,0,4"/>
                         <TextBlock Text="Ana PC her gün ayarlanan saatte otomatik yedek alır. Yedek klasörünü harici diske veya bulut klasörüne (OneDrive, Google Drive) ayarlamanız önerilir."
                                    Style="{StaticResource Muted}" TextWrapping="Wrap" TextTrimming="None"/>
-                        <TextBlock Text="{Binding BackupStatus}" Margin="0,6" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding BackupStatus}" Margin="0,6,0,0" TextWrapping="Wrap" TextTrimming="None" FontWeight="SemiBold">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding BackupHasError}" Value="True"><Setter Property="Foreground" Value="{StaticResource DangerBrush}"/></DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <TextBlock Text="{Binding BackupCopyStatus}" Margin="0,2,0,6" TextWrapping="Wrap" TextTrimming="None"/>
+                        <ItemsControl ItemsSource="{Binding BackupFiles}" Margin="0,0,0,6">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Style="{StaticResource Muted}" FontSize="13">
+                                        <Run Text="{Binding At, Mode=OneWay, Converter={StaticResource LocalTime}}"/> · <Run Text="{Binding Name, Mode=OneWay}"/>
+                                    </TextBlock>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                         <Button Content="Şimdi Yedekle" Command="{Binding BackupNowCommand}" HorizontalAlignment="Left" MinWidth="200"/>
 
                         <TextBlock Text="Demo" Style="{StaticResource Title}" Margin="0,24,0,4"/>

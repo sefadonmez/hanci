@@ -17,6 +17,7 @@
                         <TextBlock Text="{Binding Header}" Foreground="White" FontSize="16" FontWeight="SemiBold"/>
                         <TextBlock Text="{Binding Check.Delivery.Name}" Foreground="#FDE68A" FontSize="14" Visibility="{Binding Check.Delivery.Name, Converter={StaticResource HasValueToVis}}"/>
                         <TextBlock Text="{Binding PlannedText}" Foreground="#FDE68A" FontSize="14" FontWeight="SemiBold" Visibility="{Binding PlannedText, Converter={StaticResource HasValueToVis}}"/>
+                        <TextBlock Text="{Binding CustomerText}" Foreground="White" FontSize="14" TextWrapping="Wrap" TextTrimming="None" Visibility="{Binding CustomerText, Converter={StaticResource HasValueToVis}}"/>
                     </StackPanel>
                 </Border>
                 <StackPanel DockPanel.Dock="Bottom" Margin="12">
@@ -49,6 +50,7 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                    <TextBlock Text="{Binding TipsText}" Style="{StaticResource Muted}" Visibility="{Binding TipsText, Converter={StaticResource HasValueToVis}}"/>
                     <DockPanel Margin="0,6,0,0">
                         <TextBlock DockPanel.Dock="Right" Text="{Binding Remaining, Converter={StaticResource Money}}" FontSize="30" FontWeight="Bold" Foreground="{StaticResource DangerBrush}"/>
                         <TextBlock Text="KALAN" FontSize="22" FontWeight="Bold" VerticalAlignment="Center"/>
@@ -120,6 +122,12 @@
                     <Run Text="Alınan:"/> <Run Text="{Binding Received, Mode=OneWay, Converter={StaticResource Money}}" FontWeight="Bold"/>
                 </TextBlock>
             </DockPanel>
+            <DockPanel Width="340" Margin="0,4,0,0">
+                <Button DockPanel.Dock="Right" Content="✕" Command="{Binding ClearTipCommand}" MinWidth="44" Padding="4,0"
+                        Visibility="{Binding Tip, Converter={StaticResource HasValueToVis}}" ToolTip="Bahşişi kaldır"/>
+                <Button DockPanel.Dock="Right" Content="Bahşiş..." Command="{Binding EnterTipCommand}"/>
+                <TextBlock Text="{Binding TipText}" VerticalAlignment="Center" FontSize="16"/>
+            </DockPanel>
             <Border Background="#FEF3C7" CornerRadius="8" Padding="12,8" Width="340" Margin="0,6,0,0"
                     Visibility="{Binding Change, Converter={StaticResource HasValueToVis}}">
                 <DockPanel>
@@ -142,8 +150,14 @@
                 <ItemsControl ItemsSource="{Binding Methods}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Button Content="{Binding Name}" Height="76" FontSize="20" Style="{StaticResource PrimaryButton}"
-                                    Command="{Binding DataContext.PayCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                            <Button Height="76" FontSize="20" Style="{StaticResource PrimaryButton}"
+                                    Command="{Binding DataContext.PayCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                <StackPanel HorizontalAlignment="Center">
+                                    <TextBlock Text="{Binding Name}" Foreground="White" FontSize="20" HorizontalAlignment="Center"/>
+                                    <TextBlock Text="{Binding Detail}" Foreground="#E6FFFFFF" FontSize="13" HorizontalAlignment="Center"
+                                               Visibility="{Binding Detail, Converter={StaticResource HasValueToVis}}"/>
+                                </StackPanel>
+                            </Button>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>

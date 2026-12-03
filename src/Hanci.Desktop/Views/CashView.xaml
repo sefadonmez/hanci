@@ -39,13 +39,15 @@
                         <StackPanel Visibility="{Binding HasSession, Converter={StaticResource BoolToVis}}">
                             <Grid Margin="0,0,0,8">
                                 <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                                <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
                                 <TextBlock Text="Kasiyer"/><TextBlock Grid.Column="1" Text="{Binding Summary.UserName}"/>
                                 <TextBlock Grid.Row="1" Text="Açılış"/><TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Summary.OpeningAmount, Converter={StaticResource Money}}"/>
                                 <TextBlock Grid.Row="2" Text="Nakit satış"/><TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Summary.CashSales, Converter={StaticResource Money}}"/>
                                 <TextBlock Grid.Row="3" Text="Kasaya giriş"/><TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Summary.CashIn, Converter={StaticResource Money}}"/>
                                 <TextBlock Grid.Row="4" Text="Kasadan çıkış"/><TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding Summary.CashOut, Converter={StaticResource Money}}"/>
-                                <TextBlock Grid.Row="5" Text="Kasada olması gereken" FontWeight="Bold"/><TextBlock Grid.Row="5" Grid.Column="1" FontWeight="Bold" Text="{Binding Summary.ExpectedCash, Converter={StaticResource Money}}"/>
+                                <TextBlock Grid.Row="5" Text="Veresiye tahsilatı (nakit)"/><TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding Summary.CashCollections, Converter={StaticResource Money}}"/>
+                                <TextBlock Grid.Row="6" Text="Nakit bahşiş (garsonlara)"/><TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding Summary.CashTips, Converter={StaticResource Money}}"/>
+                                <TextBlock Grid.Row="7" Text="Kasada olması gereken" FontWeight="Bold"/><TextBlock Grid.Row="7" Grid.Column="1" FontWeight="Bold" Text="{Binding Summary.ExpectedCash, Converter={StaticResource Money}}"/>
                             </Grid>
                             <ItemsControl ItemsSource="{Binding Summary.PaymentsByMethod}" Margin="0,0,0,8">
                                 <ItemsControl.ItemTemplate>
@@ -63,6 +65,8 @@
                                 <Button Content="− Kasadan Çıkış" Command="{Binding MovementCommand}" CommandParameter="{x:Static c:CashMovementTypeDto.Out}"
                                         Visibility="{Binding CanMoveCash, Converter={StaticResource BoolToVis}}"/>
                                 <Button Content="Kasayı Say ve Kapat" Command="{Binding CloseSessionCommand}" Style="{StaticResource AccentButton}"/>
+                                <Button Content="Çekmeceyi Aç" Command="{Binding OpenDrawerCommand}" ToolTip="Fiş yazıcısına bağlı para çekmecesini açar (kayda geçer)"/>
+                                <Button Content="Veresiye Defteri" Command="{Binding DebtorsCommand}" ToolTip="Borçlu müşteriler ve tahsilat"/>
                             </WrapPanel>
                         </StackPanel>
                     </StackPanel>
@@ -76,6 +80,34 @@
                     </StackPanel>
                 </Border>
             </StackPanel>
+
+            <!-- Gider defteri: bugünkü kasa giriş / çıkışları -->
+            <Border Grid.Column="1" Style="{StaticResource Card}" Margin="16,0,0,0" Visibility="{Binding DayReport, Converter={StaticResource NoValueToVis}}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="Gider Defteri (bugün)" Style="{StaticResource Title}"/>
+                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8" FontSize="16">
+                        <Run Text="Çıkış:"/> <Run Text="{Binding MovementsOut, Mode=OneWay, Converter={StaticResource Money}}" FontWeight="Bold" Foreground="{StaticResource DangerBrush}"/>
+                        <Run Text="   Giriş:"/> <Run Text="{Binding MovementsIn, Mode=OneWay, Converter={StaticResource Money}}" FontWeight="Bold" Foreground="{StaticResource PrimaryBrush}"/>
+                    </TextBlock>
+                    <TextBlock DockPanel.Dock="Top" Text="Henüz kasa giriş/çıkışı yok. Ekmekçi, manav, tüp gibi ödemeleri &quot;Kasadan Çıkış&quot; ile yazın; gün sonunda raporda görünür."
+                               Style="{StaticResource Muted}" TextWrapping="Wrap" TextTrimming="None"
+                               Visibility="{Binding Movements.Count, Converter={StaticResource NoValueToVis}}"/>
+                    <DataGrid ItemsSource="{Binding Movements}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
+                              Visibility="{Binding Movements.Count, Converter={StaticResource HasValueToVis}}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Saat" Binding="{Binding CreatedAt, Converter={StaticResource LocalTime}, ConverterParameter=HH:mm}" Width="70"/>
+                            <DataGridTextColumn Header="Tür" Width="70">
+                                <DataGridTextColumn.Binding>
+                                    <Binding Path="Type" Converter="{x:Static v:CashMovementTypeConverter.Instance}"/>
+                                </DataGridTextColumn.Binding>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Header="Tutar" Binding="{Binding Amount, Converter={StaticResource Money}}" Width="110"/>
+                            <DataGridTextColumn Header="Açıklama" Binding="{Binding Reason}" Width="*"/>
+                            <DataGridTextColumn Header="Kim" Binding="{Binding UserName}" Width="130"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </Border>
 
             <!-- Gün sonu raporu -->
             <Border Grid.Column="1" Style="{StaticResource Card}" Margin="16,0,0,0" Visibility="{Binding DayReport, Converter={StaticResource HasValueToVis}}">

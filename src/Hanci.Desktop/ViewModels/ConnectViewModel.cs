@@ -15,6 +15,11 @@ public sealed partial class ConnectViewModel(ShellViewModel shell, bool autoConn
     [ObservableProperty] public partial string ManualAddress { get; set; } = "";
     [ObservableProperty] public partial string TerminalName { get; set; } = shell.Session.Config.TerminalName;
     [ObservableProperty] public partial bool IsMainTerminal { get; set; } = shell.Session.Config.TerminalType == TerminalTypeDto.Main;
+    /// <summary>Mutfak ekranı: giriş yapınca doğrudan mutfak ekranı açılır.</summary>
+    [ObservableProperty] public partial bool IsKitchenTerminal { get; set; } = shell.Session.Config.TerminalType == TerminalTypeDto.KitchenDisplay;
+
+    partial void OnIsMainTerminalChanged(bool value) { if (value) IsKitchenTerminal = false; }
+    partial void OnIsKitchenTerminalChanged(bool value) { if (value) IsMainTerminal = false; }
     [ObservableProperty] public partial string Status { get; set; } = "";
     [ObservableProperty] public partial bool IsSearching { get; set; }
 
@@ -66,7 +71,7 @@ public sealed partial class ConnectViewModel(ShellViewModel shell, bool autoConn
         {
             var config = Session.Config;
             config.TerminalName = string.IsNullOrWhiteSpace(TerminalName) ? Environment.MachineName : TerminalName.Trim();
-            config.TerminalType = IsMainTerminal ? TerminalTypeDto.Main : TerminalTypeDto.Waiter;
+            config.TerminalType = IsKitchenTerminal ? TerminalTypeDto.KitchenDisplay : IsMainTerminal ? TerminalTypeDto.Main : TerminalTypeDto.Waiter;
 
             Api.Configure(url, null);
             var info = await Api.GetAsync<ServerInfo>("/api/info");

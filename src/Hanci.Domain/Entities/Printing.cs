@@ -47,6 +47,9 @@ public class KitchenTicket : Entity
     public int PrintAttempts { get; set; }
     public DateTimeOffset? PrintedAt { get; set; }
     public string? LastError { get; set; }
+    /// <summary>Mutfak ekranında "Hazır" denildi (garsona bildirim gider).</summary>
+    public DateTimeOffset? ReadyAt { get; set; }
+    public Guid? ReadyById { get; set; }
     public List<KitchenTicketLine> Lines { get; set; } = [];
 }
 

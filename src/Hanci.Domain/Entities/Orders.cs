@@ -137,4 +137,74 @@ public class Customer : Entity, ISoftDeletable
     public DateTimeOffset? LastOrderAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? DeletedAt { get; set; }
+
+    /// <summary>Cari hesap bakiyesi: pozitifse müşterinin restorana borcu (veresiye).</summary>
+    public decimal AccountBalance { get; set; }
+    /// <summary>Cari hesap limiti (₺). 0 = veresiye verilmez.</summary>
+    public decimal CreditLimit { get; set; }
+    /// <summary>Sadakat puanı (1 puan = 1 ₺).</summary>
+    public decimal LoyaltyPoints { get; set; }
+    /// <summary>KVKK: müşteri, bilgilerinin sipariş için saklanmasına onay verdi (sözlü onay da kaydedilir).</summary>
+    public DateTimeOffset? ConsentAt { get; set; }
+    public uint RowVersion { get; set; }
+}
+
+/// <summary>
+/// Müşteri hesap hareketi: veresiye satış, tahsilat, puan kazanma/harcama.
+/// Bakiye bu hareketlerin toplamıdır; Customer üzerindeki bakiye hızlı okuma içindir.
+/// </summary>
+public class CustomerTransaction : Entity
+{
+    public Guid CustomerId { get; set; }
+    public Customer? Customer { get; set; }
+    public CustomerLedger Ledger { get; set; }
+    public CustomerTransactionType Type { get; set; }
+    /// <summary>Bakiyeye etkisi: borç/puan artışı pozitif, azalış negatif.</summary>
+    public decimal Amount { get; set; }
+    public Guid? CheckId { get; set; }
+    public Guid? PaymentId { get; set; }
+    /// <summary>Tahsilat kasaya girdiyse o kasa oturumu.</summary>
+    public Guid? CashSessionId { get; set; }
+    public Guid? PaymentMethodId { get; set; }
+    public string? Note { get; set; }
+    public Guid UserId { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>Gelen telefon araması (Caller ID). Siparişe dönüşmeyenler "siparişsiz aramalar" listesinde görünür.</summary>
+public class CallLog : Entity
+{
+    /// <summary>Normalleştirilmiş numara (5321234567). Gizli numarada boş.</summary>
+    public string? Phone { get; set; }
+    public Guid? CustomerId { get; set; }
+    public Customer? Customer { get; set; }
+    public DateTimeOffset ReceivedAt { get; set; } = DateTimeOffset.UtcNow;
+    /// <summary>Aramayı bildiren kaynak: cihaz, santral, "Elle" vb.</summary>
+    public string? Source { get; set; }
+    /// <summary>Hat numarası (çok hatlı cihazlarda).</summary>
+    public string? Line { get; set; }
+    /// <summary>Bu aramadan açılan sipariş.</summary>
+    public Guid? CheckId { get; set; }
+    /// <summary>"İlgilenildi" işareti: siparişsiz aramalar listesinden kalkar.</summary>
+    public DateTimeOffset? HandledAt { get; set; }
+    public Guid? HandledById { get; set; }
+}
+
+/// <summary>Masa rezervasyonu.</summary>
+public class Reservation : Entity
+{
+    public required string CustomerName { get; set; }
+    public string? Phone { get; set; }
+    public Guid? CustomerId { get; set; }
+    public int GuestCount { get; set; } = 2;
+    public DateTimeOffset At { get; set; }
+    /// <summary>Masanın ayrılacağı süre (dakika).</summary>
+    public int DurationMinutes { get; set; } = 120;
+    public Guid? TableId { get; set; }
+    public DiningTable? Table { get; set; }
+    public string? Note { get; set; }
+    public ReservationStatus Status { get; set; }
+    public Guid CreatedById { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? UpdatedAt { get; set; }
 }

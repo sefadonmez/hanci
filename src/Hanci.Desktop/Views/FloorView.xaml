@@ -16,6 +16,9 @@
             <StackPanel Orientation="Horizontal">
                 <Button Content="🛍  Gel-Al" Command="{Binding NewOrderCommand}" CommandParameter="{x:Static c:OrderTypeDto.TakeAway}" Style="{StaticResource AccentButton}" MinWidth="130"/>
                 <Button Content="🛵  Paket" Command="{Binding NewOrderCommand}" CommandParameter="{x:Static c:OrderTypeDto.Delivery}" Style="{StaticResource AccentButton}" MinWidth="130"/>
+                <Button Content="📅" Command="{Binding ReservationsCommand}" ToolTip="Rezervasyonlar" FontSize="20" MinWidth="56"/>
+                <Button Content="☎" Command="{Binding CallsCommand}" ToolTip="Gelen aramalar" FontSize="20" MinWidth="56"/>
+                <Button Content="🍳" Command="{Binding KitchenCommand}" ToolTip="Mutfak ekranı" FontSize="20" MinWidth="56"/>
                 <TextBlock VerticalAlignment="Center" Margin="16,0" FontSize="15">
                     <Run Text="Dolu masa:"/> <Run Text="{Binding OccupiedCount, Mode=OneWay}" FontWeight="Bold"/>
                     <Run Text="   Açık hesap:"/> <Run Text="{Binding OpenTotal, Mode=OneWay, Converter={StaticResource Money}}" FontWeight="Bold"/>
@@ -113,8 +116,11 @@
                                         </TextBlock>
                                         <TextBlock Text="{Binding Name}" FontSize="24" FontWeight="Bold"/>
                                     </DockPanel>
-                                    <TextBlock Grid.Row="1" Text="{Binding OpenTotal, Converter={StaticResource Money}}" FontSize="20" FontWeight="SemiBold"
-                                               VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                    <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center">
+                                        <TextBlock Text="{Binding OpenTotal, Converter={StaticResource Money}}" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                                        <TextBlock Text="{Binding ReservationText}" FontSize="12" FontWeight="SemiBold" Foreground="#0E7490" TextTrimming="CharacterEllipsis"
+                                                   HorizontalAlignment="Center" MaxWidth="150" Visibility="{Binding ReservationText, Converter={StaticResource HasValueToVis}}"/>
+                                    </StackPanel>
                                     <DockPanel Grid.Row="2">
                                         <TextBlock DockPanel.Dock="Right" Text="{Binding OpenedAt, Converter={StaticResource Elapsed}}" FontSize="12" Foreground="{StaticResource MutedTextBrush}"/>
                                         <TextBlock Text="{Binding WaiterName}" FontSize="12" Foreground="{StaticResource MutedTextBrush}"/>

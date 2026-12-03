@@ -586,3 +586,254 @@ VALUES ('20261202220149_InitialCreate', '10.0.15');
 
 COMMIT;
 
+START TRANSACTION;
+DROP INDEX ix_users_username;
+
+DROP INDEX ix_roles_name;
+
+DROP INDEX ix_dining_tables_area_id_name;
+
+ALTER TABLE users ADD deleted_at timestamp with time zone;
+
+ALTER TABLE terminals ADD deleted_at timestamp with time zone;
+
+ALTER TABLE stock_items ADD deleted_at timestamp with time zone;
+
+ALTER TABLE roles ADD deleted_at timestamp with time zone;
+
+ALTER TABLE products ADD deleted_at timestamp with time zone;
+
+ALTER TABLE product_portions ADD deleted_at timestamp with time zone;
+
+ALTER TABLE printers ADD deleted_at timestamp with time zone;
+
+ALTER TABLE price_lists ADD deleted_at timestamp with time zone;
+
+ALTER TABLE preparation_stations ADD deleted_at timestamp with time zone;
+
+ALTER TABLE payment_methods ADD deleted_at timestamp with time zone;
+
+ALTER TABLE modifiers ADD deleted_at timestamp with time zone;
+
+ALTER TABLE modifier_groups ADD deleted_at timestamp with time zone;
+
+ALTER TABLE dining_tables ADD deleted_at timestamp with time zone;
+
+ALTER TABLE categories ADD deleted_at timestamp with time zone;
+
+ALTER TABLE areas ADD deleted_at timestamp with time zone;
+
+CREATE UNIQUE INDEX ix_users_username ON users (username) WHERE deleted_at IS NULL;
+
+CREATE UNIQUE INDEX ix_roles_name ON roles (name) WHERE deleted_at IS NULL;
+
+CREATE UNIQUE INDEX ix_dining_tables_area_id_name ON dining_tables (area_id, name) WHERE deleted_at IS NULL;
+
+INSERT INTO __ef_migrations (migration_id, product_version)
+VALUES ('20261202225305_SoftDelete', '10.0.15');
+
+COMMIT;
+
+START TRANSACTION;
+ALTER TABLE checks ADD change_for numeric(12,2);
+
+ALTER TABLE checks ADD courier_id uuid;
+
+ALTER TABLE checks ADD customer_id uuid;
+
+ALTER TABLE checks ADD customer_name character varying(200);
+
+ALTER TABLE checks ADD customer_phone character varying(20);
+
+ALTER TABLE checks ADD delivery_address character varying(1000);
+
+ALTER TABLE checks ADD delivery_directions character varying(500);
+
+ALTER TABLE checks ADD dispatched_at timestamp with time zone;
+
+ALTER TABLE checks ADD planned_payment_method_id uuid;
+
+CREATE TABLE customers (
+    id uuid NOT NULL,
+    name character varying(200) NOT NULL,
+    phone character varying(20) NOT NULL,
+    address character varying(1000),
+    directions character varying(500),
+    note character varying(500),
+    order_count integer NOT NULL,
+    last_order_at timestamp with time zone,
+    created_at timestamp with time zone NOT NULL,
+    deleted_at timestamp with time zone,
+    CONSTRAINT pk_customers PRIMARY KEY (id)
+);
+
+CREATE INDEX ix_checks_courier_id ON checks (courier_id);
+
+CREATE INDEX ix_checks_customer_id ON checks (customer_id);
+
+CREATE INDEX ix_checks_planned_payment_method_id ON checks (planned_payment_method_id);
+
+CREATE UNIQUE INDEX ix_customers_phone ON customers (phone) WHERE deleted_at IS NULL;
+
+ALTER TABLE checks ADD CONSTRAINT fk_checks_customers_customer_id FOREIGN KEY (customer_id) REFERENCES customers (id) ON DELETE RESTRICT;
+
+ALTER TABLE checks ADD CONSTRAINT fk_checks_payment_methods_planned_payment_method_id FOREIGN KEY (planned_payment_method_id) REFERENCES payment_methods (id) ON DELETE RESTRICT;
+
+ALTER TABLE checks ADD CONSTRAINT fk_checks_users_courier_id FOREIGN KEY (courier_id) REFERENCES users (id) ON DELETE RESTRICT;
+
+INSERT INTO __ef_migrations (migration_id, product_version)
+VALUES ('20261202232316_DeliveryCustomers', '10.0.15');
+
+COMMIT;
+
+START TRANSACTION;
+ALTER TABLE price_lists ADD active_days integer NOT NULL DEFAULT 0;
+
+ALTER TABLE price_lists ADD active_from time without time zone;
+
+ALTER TABLE price_lists ADD active_to time without time zone;
+
+ALTER TABLE payments ADD tip_amount numeric(12,2) NOT NULL DEFAULT 0.0;
+
+ALTER TABLE kitchen_tickets ADD ready_at timestamp with time zone;
+
+ALTER TABLE kitchen_tickets ADD ready_by_id uuid;
+
+ALTER TABLE customers ADD account_balance numeric(12,2) NOT NULL DEFAULT 0.0;
+
+ALTER TABLE customers ADD consent_at timestamp with time zone;
+
+ALTER TABLE customers ADD credit_limit numeric(12,2) NOT NULL DEFAULT 0.0;
+
+ALTER TABLE customers ADD loyalty_points numeric(12,2) NOT NULL DEFAULT 0.0;
+
+CREATE TABLE call_logs (
+    id uuid NOT NULL,
+    phone character varying(20),
+    customer_id uuid,
+    received_at timestamp with time zone NOT NULL,
+    source character varying(100),
+    line character varying(20),
+    check_id uuid,
+    handled_at timestamp with time zone,
+    handled_by_id uuid,
+    CONSTRAINT pk_call_logs PRIMARY KEY (id),
+    CONSTRAINT fk_call_logs_checks_check_id FOREIGN KEY (check_id) REFERENCES checks (id) ON DELETE SET NULL,
+    CONSTRAINT fk_call_logs_customers_customer_id FOREIGN KEY (customer_id) REFERENCES customers (id) ON DELETE SET NULL,
+    CONSTRAINT fk_call_logs_users_handled_by_id FOREIGN KEY (handled_by_id) REFERENCES users (id) ON DELETE RESTRICT
+);
+
+CREATE TABLE customer_transactions (
+    id uuid NOT NULL,
+    customer_id uuid NOT NULL,
+    ledger integer NOT NULL,
+    type integer NOT NULL,
+    amount numeric(12,2) NOT NULL,
+    check_id uuid,
+    payment_id uuid,
+    cash_session_id uuid,
+    payment_method_id uuid,
+    note character varying(500),
+    user_id uuid NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    CONSTRAINT pk_customer_transactions PRIMARY KEY (id),
+    CONSTRAINT fk_customer_transactions_cash_sessions_cash_session_id FOREIGN KEY (cash_session_id) REFERENCES cash_sessions (id) ON DELETE RESTRICT,
+    CONSTRAINT fk_customer_transactions_checks_check_id FOREIGN KEY (check_id) REFERENCES checks (id) ON DELETE RESTRICT,
+    CONSTRAINT fk_customer_transactions_customers_customer_id FOREIGN KEY (customer_id) REFERENCES customers (id) ON DELETE RESTRICT,
+    CONSTRAINT fk_customer_transactions_payment_methods_payment_method_id FOREIGN KEY (payment_method_id) REFERENCES payment_methods (id) ON DELETE RESTRICT,
+    CONSTRAINT fk_customer_transactions_payments_payment_id FOREIGN KEY (payment_id) REFERENCES payments (id) ON DELETE RESTRICT,
+    CONSTRAINT fk_customer_transactions_users_user_id FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE RESTRICT
+);
+
+CREATE TABLE reservations (
+    id uuid NOT NULL,
+    customer_name character varying(200) NOT NULL,
+    phone character varying(20),
+    customer_id uuid,
+    guest_count integer NOT NULL,
+    at timestamp with time zone NOT NULL,
+    duration_minutes integer NOT NULL,
+    table_id uuid,
+    note character varying(500),
+    status integer NOT NULL,
+    created_by_id uuid NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    updated_at timestamp with time zone,
+    CONSTRAINT pk_reservations PRIMARY KEY (id),
+    CONSTRAINT ck_reservations_duration CHECK (duration_minutes > 0),
+    CONSTRAINT ck_reservations_guest_count CHECK (guest_count > 0),
+    CONSTRAINT fk_reservations_customers_customer_id FOREIGN KEY (customer_id) REFERENCES customers (id) ON DELETE SET NULL,
+    CONSTRAINT fk_reservations_tables_table_id FOREIGN KEY (table_id) REFERENCES dining_tables (id) ON DELETE SET NULL,
+    CONSTRAINT fk_reservations_users_created_by_id FOREIGN KEY (created_by_id) REFERENCES users (id) ON DELETE RESTRICT
+);
+
+CREATE TABLE staff_shifts (
+    id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    started_at timestamp with time zone NOT NULL,
+    ended_at timestamp with time zone,
+    terminal_id uuid,
+    CONSTRAINT pk_staff_shifts PRIMARY KEY (id),
+    CONSTRAINT fk_staff_shifts_terminals_terminal_id FOREIGN KEY (terminal_id) REFERENCES terminals (id) ON DELETE SET NULL,
+    CONSTRAINT fk_staff_shifts_users_user_id FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE RESTRICT
+);
+
+ALTER TABLE payments ADD CONSTRAINT ck_payments_tip CHECK (tip_amount >= 0);
+
+CREATE INDEX ix_kitchen_tickets_ready_by_id ON kitchen_tickets (ready_by_id);
+
+CREATE INDEX ix_kitchen_tickets_waiting ON kitchen_tickets (created_at) WHERE ready_at IS NULL;
+
+CREATE INDEX ix_call_logs_check_id ON call_logs (check_id);
+
+CREATE INDEX ix_call_logs_customer_id ON call_logs (customer_id);
+
+CREATE INDEX ix_call_logs_handled_by_id ON call_logs (handled_by_id);
+
+CREATE INDEX ix_call_logs_received_at ON call_logs (received_at);
+
+CREATE INDEX ix_customer_transactions_cash_session_id ON customer_transactions (cash_session_id);
+
+CREATE INDEX ix_customer_transactions_check_id ON customer_transactions (check_id);
+
+CREATE INDEX ix_customer_transactions_customer_id_created_at ON customer_transactions (customer_id, created_at);
+
+CREATE INDEX ix_customer_transactions_payment_id ON customer_transactions (payment_id);
+
+CREATE INDEX ix_customer_transactions_payment_method_id ON customer_transactions (payment_method_id);
+
+CREATE INDEX ix_customer_transactions_user_id ON customer_transactions (user_id);
+
+CREATE INDEX ix_reservations_at ON reservations (at);
+
+CREATE INDEX ix_reservations_created_by_id ON reservations (created_by_id);
+
+CREATE INDEX ix_reservations_customer_id ON reservations (customer_id);
+
+CREATE INDEX ix_reservations_table_id ON reservations (table_id);
+
+CREATE INDEX ix_staff_shifts_started_at ON staff_shifts (started_at);
+
+CREATE INDEX ix_staff_shifts_terminal_id ON staff_shifts (terminal_id);
+
+CREATE UNIQUE INDEX ux_staff_shifts_one_open_per_user ON staff_shifts (user_id) WHERE ended_at IS NULL;
+
+ALTER TABLE kitchen_tickets ADD CONSTRAINT fk_kitchen_tickets_users_ready_by_id FOREIGN KEY (ready_by_id) REFERENCES users (id) ON DELETE RESTRICT;
+
+INSERT INTO role_permissions (role_id, permission)
+SELECT role_id, 'ManageCustomerAccounts' FROM role_permissions WHERE permission = 'ManageSettings'
+ON CONFLICT DO NOTHING;
+INSERT INTO role_permissions (role_id, permission)
+SELECT DISTINCT role_id, 'ManageReservations' FROM role_permissions WHERE permission IN ('ManageSettings', 'TakePayment')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO payment_methods (id, name, kind, sort_order, is_active)
+SELECT gen_random_uuid(), 'Veresiye (Cari)', 4, 20, TRUE WHERE NOT EXISTS (SELECT 1 FROM payment_methods WHERE kind = 4);
+INSERT INTO payment_methods (id, name, kind, sort_order, is_active)
+SELECT gen_random_uuid(), 'Puan', 5, 21, TRUE WHERE NOT EXISTS (SELECT 1 FROM payment_methods WHERE kind = 5);
+
+INSERT INTO __ef_migrations (migration_id, product_version)
+VALUES ('20261203230311_Asama12', '10.0.15');
+
+COMMIT;
+

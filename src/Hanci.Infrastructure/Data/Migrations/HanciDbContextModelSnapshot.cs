@@ -169,6 +169,66 @@ namespace Hanci.Infrastructure.Data.Migrations
                     b.ToTable("business_days", (string)null);
                 });
 
+            modelBuilder.Entity("Hanci.Domain.Entities.CallLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("CheckId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("check_id");
+
+                    b.Property<Guid?>("CustomerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_id");
+
+                    b.Property<DateTimeOffset?>("HandledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("handled_at");
+
+                    b.Property<Guid?>("HandledById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("handled_by_id");
+
+                    b.Property<string>("Line")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("line");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("phone");
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
+
+                    b.Property<string>("Source")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("source");
+
+                    b.HasKey("Id")
+                        .HasName("pk_call_logs");
+
+                    b.HasIndex("CheckId")
+                        .HasDatabaseName("ix_call_logs_check_id");
+
+                    b.HasIndex("CustomerId")
+                        .HasDatabaseName("ix_call_logs_customer_id");
+
+                    b.HasIndex("HandledById")
+                        .HasDatabaseName("ix_call_logs_handled_by_id");
+
+                    b.HasIndex("ReceivedAt")
+                        .HasDatabaseName("ix_call_logs_received_at");
+
+                    b.ToTable("call_logs", (string)null);
+                });
+
             modelBuilder.Entity("Hanci.Domain.Entities.CashMovement", b =>
                 {
                     b.Property<Guid>("Id")
@@ -746,14 +806,28 @@ namespace Hanci.Infrastructure.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<decimal>("AccountBalance")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("account_balance");
+
                     b.Property<string>("Address")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)")
                         .HasColumnName("address");
 
+                    b.Property<DateTimeOffset?>("ConsentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("consent_at");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
+
+                    b.Property<decimal>("CreditLimit")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("credit_limit");
 
                     b.Property<DateTimeOffset?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
@@ -767,6 +841,11 @@ namespace Hanci.Infrastructure.Data.Migrations
                     b.Property<DateTimeOffset?>("LastOrderAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_order_at");
+
+                    b.Property<decimal>("LoyaltyPoints")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("loyalty_points");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -789,6 +868,12 @@ namespace Hanci.Infrastructure.Data.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("phone");
 
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
                     b.HasKey("Id")
                         .HasName("pk_customers");
 
@@ -798,6 +883,83 @@ namespace Hanci.Infrastructure.Data.Migrations
                         .HasFilter("deleted_at IS NULL");
 
                     b.ToTable("customers", (string)null);
+                });
+
+            modelBuilder.Entity("Hanci.Domain.Entities.CustomerTransaction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid?>("CashSessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cash_session_id");
+
+                    b.Property<Guid?>("CheckId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("check_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_id");
+
+                    b.Property<int>("Ledger")
+                        .HasColumnType("integer")
+                        .HasColumnName("ledger");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<Guid?>("PaymentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("payment_id");
+
+                    b.Property<Guid?>("PaymentMethodId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("payment_method_id");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("integer")
+                        .HasColumnName("type");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_customer_transactions");
+
+                    b.HasIndex("CashSessionId")
+                        .HasDatabaseName("ix_customer_transactions_cash_session_id");
+
+                    b.HasIndex("CheckId")
+                        .HasDatabaseName("ix_customer_transactions_check_id");
+
+                    b.HasIndex("PaymentId")
+                        .HasDatabaseName("ix_customer_transactions_payment_id");
+
+                    b.HasIndex("PaymentMethodId")
+                        .HasDatabaseName("ix_customer_transactions_payment_method_id");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_customer_transactions_user_id");
+
+                    b.HasIndex("CustomerId", "CreatedAt")
+                        .HasDatabaseName("ix_customer_transactions_customer_id_created_at");
+
+                    b.ToTable("customer_transactions", (string)null);
                 });
 
             modelBuilder.Entity("Hanci.Domain.Entities.DiningTable", b =>
@@ -896,6 +1058,14 @@ namespace Hanci.Infrastructure.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("printed_at");
 
+                    b.Property<DateTimeOffset?>("ReadyAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ready_at");
+
+                    b.Property<Guid?>("ReadyById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ready_by_id");
+
                     b.Property<Guid>("StationId")
                         .HasColumnType("uuid")
                         .HasColumnName("station_id");
@@ -910,12 +1080,19 @@ namespace Hanci.Infrastructure.Data.Migrations
                     b.HasIndex("CheckId")
                         .HasDatabaseName("ix_kitchen_tickets_check_id");
 
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_kitchen_tickets_waiting")
+                        .HasFilter("ready_at IS NULL");
+
                     b.HasIndex("CreatedById")
                         .HasDatabaseName("ix_kitchen_tickets_created_by_id");
 
                     b.HasIndex("PrintStatus")
                         .HasDatabaseName("ix_kitchen_tickets_print_status")
                         .HasFilter("print_status <> 1");
+
+                    b.HasIndex("ReadyById")
+                        .HasDatabaseName("ix_kitchen_tickets_ready_by_id");
 
                     b.HasIndex("StationId")
                         .HasDatabaseName("ix_kitchen_tickets_station_id");
@@ -1093,6 +1270,11 @@ namespace Hanci.Infrastructure.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("status");
 
+                    b.Property<decimal>("TipAmount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("tip_amount");
+
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
@@ -1131,6 +1313,8 @@ namespace Hanci.Infrastructure.Data.Migrations
                     b.ToTable("payments", null, t =>
                         {
                             t.HasCheckConstraint("ck_payments_amount", "amount > 0");
+
+                            t.HasCheckConstraint("ck_payments_tip", "tip_amount >= 0");
                         });
                 });
 
@@ -1237,6 +1421,18 @@ namespace Hanci.Infrastructure.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<int>("ActiveDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("active_days");
+
+                    b.Property<TimeOnly?>("ActiveFrom")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("active_from");
+
+                    b.Property<TimeOnly?>("ActiveTo")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("active_to");
 
                     b.Property<DateTimeOffset?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
@@ -1536,6 +1732,88 @@ namespace Hanci.Infrastructure.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Hanci.Domain.Entities.Reservation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_id");
+
+                    b.Property<Guid?>("CustomerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_id");
+
+                    b.Property<string>("CustomerName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("customer_name");
+
+                    b.Property<int>("DurationMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("duration_minutes");
+
+                    b.Property<int>("GuestCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("guest_count");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("phone");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
+
+                    b.Property<Guid?>("TableId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("table_id");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_reservations");
+
+                    b.HasIndex("At")
+                        .HasDatabaseName("ix_reservations_at");
+
+                    b.HasIndex("CreatedById")
+                        .HasDatabaseName("ix_reservations_created_by_id");
+
+                    b.HasIndex("CustomerId")
+                        .HasDatabaseName("ix_reservations_customer_id");
+
+                    b.HasIndex("TableId")
+                        .HasDatabaseName("ix_reservations_table_id");
+
+                    b.ToTable("reservations", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_reservations_duration", "duration_minutes > 0");
+
+                            t.HasCheckConstraint("ck_reservations_guest_count", "guest_count > 0");
+                        });
+                });
+
             modelBuilder.Entity("Hanci.Domain.Entities.Role", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1598,6 +1876,46 @@ namespace Hanci.Infrastructure.Data.Migrations
                         .HasName("pk_settings");
 
                     b.ToTable("settings", (string)null);
+                });
+
+            modelBuilder.Entity("Hanci.Domain.Entities.StaffShift", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_at");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<Guid?>("TerminalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("terminal_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_staff_shifts");
+
+                    b.HasIndex("StartedAt")
+                        .HasDatabaseName("ix_staff_shifts_started_at");
+
+                    b.HasIndex("TerminalId")
+                        .HasDatabaseName("ix_staff_shifts_terminal_id");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_staff_shifts_one_open_per_user")
+                        .HasFilter("ended_at IS NULL");
+
+                    b.ToTable("staff_shifts", (string)null);
                 });
 
             modelBuilder.Entity("Hanci.Domain.Entities.StockItem", b =>
@@ -1843,6 +2161,29 @@ namespace Hanci.Infrastructure.Data.Migrations
                         .HasConstraintName("fk_business_days_users_opened_by_id");
                 });
 
+            modelBuilder.Entity("Hanci.Domain.Entities.CallLog", b =>
+                {
+                    b.HasOne("Hanci.Domain.Entities.Check", null)
+                        .WithMany()
+                        .HasForeignKey("CheckId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_call_logs_checks_check_id");
+
+                    b.HasOne("Hanci.Domain.Entities.Customer", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_call_logs_customers_customer_id");
+
+                    b.HasOne("Hanci.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("HandledById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_call_logs_users_handled_by_id");
+
+                    b.Navigation("Customer");
+                });
+
             modelBuilder.Entity("Hanci.Domain.Entities.CashMovement", b =>
                 {
                     b.HasOne("Hanci.Domain.Entities.CashSession", null)
@@ -2072,6 +2413,49 @@ namespace Hanci.Infrastructure.Data.Migrations
                         .HasConstraintName("fk_check_item_modifiers_modifiers_modifier_id");
                 });
 
+            modelBuilder.Entity("Hanci.Domain.Entities.CustomerTransaction", b =>
+                {
+                    b.HasOne("Hanci.Domain.Entities.CashSession", null)
+                        .WithMany()
+                        .HasForeignKey("CashSessionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_customer_transactions_cash_sessions_cash_session_id");
+
+                    b.HasOne("Hanci.Domain.Entities.Check", null)
+                        .WithMany()
+                        .HasForeignKey("CheckId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_customer_transactions_checks_check_id");
+
+                    b.HasOne("Hanci.Domain.Entities.Customer", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_customer_transactions_customers_customer_id");
+
+                    b.HasOne("Hanci.Domain.Entities.Payment", null)
+                        .WithMany()
+                        .HasForeignKey("PaymentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_customer_transactions_payments_payment_id");
+
+                    b.HasOne("Hanci.Domain.Entities.PaymentMethod", null)
+                        .WithMany()
+                        .HasForeignKey("PaymentMethodId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_customer_transactions_payment_methods_payment_method_id");
+
+                    b.HasOne("Hanci.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_customer_transactions_users_user_id");
+
+                    b.Navigation("Customer");
+                });
+
             modelBuilder.Entity("Hanci.Domain.Entities.DiningTable", b =>
                 {
                     b.HasOne("Hanci.Domain.Entities.Area", "Area")
@@ -2099,6 +2483,12 @@ namespace Hanci.Infrastructure.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_kitchen_tickets_users_created_by_id");
+
+                    b.HasOne("Hanci.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ReadyById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_kitchen_tickets_users_ready_by_id");
 
                     b.HasOne("Hanci.Domain.Entities.PreparationStation", "Station")
                         .WithMany()
@@ -2331,6 +2721,30 @@ namespace Hanci.Infrastructure.Data.Migrations
                     b.Navigation("StockItem");
                 });
 
+            modelBuilder.Entity("Hanci.Domain.Entities.Reservation", b =>
+                {
+                    b.HasOne("Hanci.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_reservations_users_created_by_id");
+
+                    b.HasOne("Hanci.Domain.Entities.Customer", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_reservations_customers_customer_id");
+
+                    b.HasOne("Hanci.Domain.Entities.DiningTable", "Table")
+                        .WithMany()
+                        .HasForeignKey("TableId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_reservations_tables_table_id");
+
+                    b.Navigation("Table");
+                });
+
             modelBuilder.Entity("Hanci.Domain.Entities.RolePermission", b =>
                 {
                     b.HasOne("Hanci.Domain.Entities.Role", null)
@@ -2339,6 +2753,24 @@ namespace Hanci.Infrastructure.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_role_permissions_roles_role_id");
+                });
+
+            modelBuilder.Entity("Hanci.Domain.Entities.StaffShift", b =>
+                {
+                    b.HasOne("Hanci.Domain.Entities.Terminal", null)
+                        .WithMany()
+                        .HasForeignKey("TerminalId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_staff_shifts_terminals_terminal_id");
+
+                    b.HasOne("Hanci.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_staff_shifts_users_user_id");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Hanci.Domain.Entities.StockMovement", b =>

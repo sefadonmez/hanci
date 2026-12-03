@@ -5,17 +5,21 @@
 **Ücretsiz ve açık kaynak restoran POS / adisyon sistemi.**
 Windows masaüstü (WPF) · .NET 10 · PostgreSQL
 
-> 🚧 Geliştirme aşamasında: v1.0 henüz yayınlanmadı.
-
-## Neler yapacak (v1.0)
-- Salon ve masa yönetimi, masa taşıma ve birleştirme
-- Dokunmatik ekrana uygun sipariş alma, porsiyon ve seçenekler
-- Siparişleri hazırlama yerine göre **Mutfak / Bar** yazıcılarına otomatik yönlendirme
-- Nakit, kart, yemek kartı, karışık ödeme, hesap bölme, indirim, ikram
+## Özellikler
+- Salon ve masa yönetimi, masa taşıma ve birleştirme, rezervasyon defteri
+- Dokunmatik ekrana uygun sipariş alma, porsiyon ve seçenekler, ekran klavyesi
+- Siparişleri hazırlama yerine göre **Mutfak / Bar** yazıcılarına ve **mutfak ekranına** yönlendirme
+- Nakit, kart, yemek kartı, karışık ödeme, hesap bölme, bahşiş, indirim, ikram
+- Paket servis ve gel-al, **Caller ID** (arayan müşteri ve son siparişleri ekrana gelir)
+- **Veresiye** (cari hesap, limit, tahsilat) ve **sadakat puanı**
+- Happy hour (saatli fiyat listesi), toplu fiyat güncelleme, Excel'den menü alma
 - Yönetici onaylı iptal ve ikram, tüm işlemlerin kaydı
-- Kasa açılış/kapanış, gün sonu raporu
-- Otomatik yedekleme
-- Birden fazla bilgisayar: **Ana PC** (sunucu) + **Garson PC'leri**
+- Kasa açılış/kapanış, gider defteri, para çekmecesi, gün sonu raporu
+- Personel mesaisi, personel / yoğunluk raporları
+- Otomatik yedekleme (USB / ikinci diske kopya), KVKK araçları
+- Birden fazla bilgisayar: **Ana PC** (sunucu) + **Garson PC'leri** + **Mutfak ekranı**
+
+Sürüm notları: [surum-notlari](surum-notlari)
 
 ## Mimari
 ```
@@ -23,7 +27,7 @@ Ana PC: PostgreSQL + Hanci.Server (API + SignalR, Windows servisi)
    ▲ yerel ağ
    ├── Garson PC'leri  (Hanci.Desktop)
    ├── Kasa            (Hanci.Desktop)
-   └── Mutfak ekranı   (v1.1)
+   └── Mutfak ekranı   (Hanci.Desktop, mutfak ekranı modu)
 ```
 
 | Proje | Görev |
@@ -72,6 +76,24 @@ Tek kurulum dosyası vardır: `Hanci-Kurulum-x.y.z.exe`. Kurulumda bilgisayarın
 - **Garson / kasa PC**: sadece program. Ana PC'yi ağda kendisi bulur.
 
 İlk giriş PIN'i `1234`'tür; Yönetim > Personel ekranından hemen değiştirin.
+
+## Caller ID (gelen arama)
+
+Telefon çalınca Hancı ekranında arayan müşteri, adresi ve son siparişleri açılır.
+
+1. Yönetim > Ayarlar > **Caller ID anahtarı**'na en az 12 karakterlik gizli bir anahtar yazın.
+2. Santral, Caller ID cihazı veya ara yazılım, arama gelince Ana PC'de şu adresi çağırır:
+   `http://ANA-PC-IP:5080/api/calls/incoming?key=ANAHTAR&phone=05321234567&line=1`
+   (`POST` ile `{"phone":"...","line":"..."}` gövdesi de olur.)
+3. Cihaz yoksa veya denemek için: **Aramalar > Elle Arama Gir**.
+
+Aynı numara 20 saniye içinde tekrar bildirilirse yeni kayıt açılmaz.
+
+## Mutfak ekranı
+
+Yönetim > Yazıcı ve Cihazlar'da hazırlık yerinin **Mutfak ekranı** kutusunu işaretleyin. Yazıcı seçilmezse fişler sadece ekrana gider.
+Mutfaktaki bilgisayara programı kurun; bağlantı ekranında "Bu bilgisayar mutfak ekranıdır" kutusunu işaretleyin. Giriş yapınca doğrudan mutfak ekranı açılır.
+Aşçı **Hazır**'a dokununca siparişi alan garsonun ekranına bildirim gider.
 
 ## Güncelleme
 
