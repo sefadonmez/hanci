@@ -38,6 +38,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 PrivilegesRequired=admin
 WizardStyle=modern
+SetupIconFile=..\assets\logo\hanci.ico
 UninstallDisplayName=Hancı
 UninstallDisplayIcon={app}\Program\Hanci.Desktop.exe
 CloseApplications=yes

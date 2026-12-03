@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/logo/hanci-logo-256.png" width="128" alt="Hancı logosu"></p>
+
 # Hancı
 
 **Ücretsiz ve açık kaynak restoran POS / adisyon sistemi.**

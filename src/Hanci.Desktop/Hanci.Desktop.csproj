@@ -16,6 +16,13 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <ApplicationIcon>..\..\assets\logo\hanci.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Logo: assets/logo/olustur.py üretir -->
+    <Resource Include="..\..\assets\logo\hanci.ico" Link="Assets\hanci.ico" />
+    <Resource Include="..\..\assets\logo\hanci-logo-256.png" Link="Assets\logo.png" />
+  </ItemGroup>
 
 </Project>

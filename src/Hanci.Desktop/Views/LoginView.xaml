@@ -9,7 +9,7 @@
 
         <Border Style="{StaticResource Card}" Padding="32,28" HorizontalAlignment="Center" VerticalAlignment="Center">
             <StackPanel Width="330">
-                <TextBlock Text="🔒" FontSize="40" HorizontalAlignment="Center"/>
+                <Image Source="/Assets/logo.png" Width="88" Height="88" HorizontalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
                 <TextBlock Text="PIN'inizi girin" FontSize="26" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,6,0,4"/>
                 <TextBlock Text="Kendi PIN'inizle giriş yapın" Style="{StaticResource Muted}" HorizontalAlignment="Center" Margin="0,0,0,16"/>
 
