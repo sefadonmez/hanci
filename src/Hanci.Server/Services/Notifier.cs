@@ -1,0 +1,37 @@
+using Hanci.Contracts;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.SignalR;
+
+namespace Hanci.Server.Services;
+
+/// <summary>Tüm ekranların dinlediği anlık bildirim kanalı. İstemciler sadece dinler, komutlar API'den gider.</summary>
+[Authorize]
+public sealed class PosHub : Hub;
+
+public sealed class Notifier(IHubContext<PosHub> hub, ILogger<Notifier> logger)
+{
+    private async Task Send(string method, params object[] args)
+    {
+        try
+        {
+            await hub.Clients.All.SendCoreAsync(method, args);
+        }
+        catch (Exception ex)
+        {
+            // Bildirim gidemese de işlem kaydedilmiştir; ekranlar bir sonraki yenilemede görür.
+            logger.LogWarning(ex, "Bildirim gönderilemedi: {Method}", method);
+        }
+    }
+
+    public async Task CheckChangedAsync(Guid checkId, bool tablesChanged)
+    {
+        await Send(HubEvents.CheckChanged, checkId);
+        if (tablesChanged) await Send(HubEvents.TablesChanged);
+    }
+
+    public Task TablesChangedAsync() => Send(HubEvents.TablesChanged);
+    public Task MenuChangedAsync() => Send(HubEvents.MenuChanged);
+    public Task DayChangedAsync() => Send(HubEvents.DayChanged);
+    public Task PrintFailedAsync(string message) => Send(HubEvents.PrintFailed, message);
+    public Task ServerUpdatingAsync(string version) => Send(HubEvents.ServerUpdating, version);
+}

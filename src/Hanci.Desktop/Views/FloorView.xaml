@@ -1,0 +1,130 @@
+<UserControl x:Class="Hanci.Desktop.Views.FloorView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Hanci.Contracts;assembly=Hanci.Contracts"
+             xmlns:v="clr-namespace:Hanci.Desktop.Views">
+    <DockPanel Margin="12">
+        <!-- Alt menü -->
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                <Button Content="⌂  Ana Menü" Command="{Binding HomeCommand}" Visibility="{Binding HasHome, Converter={StaticResource BoolToVis}}" MinWidth="140"/>
+                <Button Content="💰  Kasa" Command="{Binding CashCommand}" Visibility="{Binding CanCash, Converter={StaticResource BoolToVis}}" MinWidth="130"/>
+                <Button Content="📊  Raporlar" Command="{Binding ReportsCommand}" Visibility="{Binding CanReports, Converter={StaticResource BoolToVis}}" MinWidth="130"/>
+                <Button Content="⚙  Yönetim" Command="{Binding AdminCommand}" Visibility="{Binding CanAdmin, Converter={StaticResource BoolToVis}}" MinWidth="130"/>
+                <Button Content="Çıkış" Command="{Binding LogoutCommand}" Style="{StaticResource DangerButton}" MinWidth="110"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal">
+                <Button Content="🛍  Gel-Al" Command="{Binding NewOrderCommand}" CommandParameter="{x:Static c:OrderTypeDto.TakeAway}" Style="{StaticResource AccentButton}" MinWidth="130"/>
+                <Button Content="🛵  Paket" Command="{Binding NewOrderCommand}" CommandParameter="{x:Static c:OrderTypeDto.Delivery}" Style="{StaticResource AccentButton}" MinWidth="130"/>
+                <TextBlock VerticalAlignment="Center" Margin="16,0" FontSize="15">
+                    <Run Text="Dolu masa:"/> <Run Text="{Binding OccupiedCount, Mode=OneWay}" FontWeight="Bold"/>
+                    <Run Text="   Açık hesap:"/> <Run Text="{Binding OpenTotal, Mode=OneWay, Converter={StaticResource Money}}" FontWeight="Bold"/>
+                </TextBlock>
+            </StackPanel>
+        </DockPanel>
+
+        <!-- Salon sekmeleri -->
+        <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Areas}" Margin="0,0,0,8">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Button Content="{Binding Name}" MinWidth="140" FontSize="17"
+                            Command="{Binding DataContext.SelectAreaCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource BaseButton}">
+                                <Style.Triggers>
+                                    <DataTrigger Value="True">
+                                        <DataTrigger.Binding>
+                                            <MultiBinding Converter="{x:Static v:SameItemConverter.Instance}">
+                                                <Binding/>
+                                                <Binding Path="DataContext.SelectedArea" RelativeSource="{RelativeSource AncestorType=UserControl}"/>
+                                            </MultiBinding>
+                                        </DataTrigger.Binding>
+                                        <Setter Property="Background" Value="{StaticResource PrimaryBrush}"/>
+                                        <Setter Property="Foreground" Value="White"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <!-- Paket / gel-al siparişleri -->
+        <Border DockPanel.Dock="Right" Width="310" Style="{StaticResource Card}" Margin="8,0,0,0" Padding="8"
+                Visibility="{Binding OpenOrders.Count, Converter={StaticResource HasValueToVis}}">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="Paket / Gel-Al" FontWeight="SemiBold" FontSize="16" Margin="4,0,0,8"/>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" PanningMode="VerticalOnly">
+                    <ItemsControl ItemsSource="{Binding OpenOrders}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button HorizontalContentAlignment="Stretch" Command="{Binding DataContext.OpenOrderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Total, Converter={StaticResource Money}}" FontWeight="SemiBold"/>
+                                        <StackPanel>
+                                            <TextBlock>
+                                                <Run Text="#"/><Run Text="{Binding CheckNo, Mode=OneWay}"/>
+                                                <Run Text="{Binding OrderType, Mode=OneWay, Converter={x:Static v:OrderTypeTextConverter.Instance}}" Foreground="{StaticResource MutedTextBrush}"/>
+                                                <Run Text="·" Foreground="{StaticResource MutedTextBrush}"/>
+                                                <Run Text="{Binding OpenedAt, Mode=OneWay, Converter={StaticResource Elapsed}}" Foreground="{StaticResource MutedTextBrush}"/>
+                                            </TextBlock>
+                                            <TextBlock Text="{Binding Delivery.Name}" FontWeight="SemiBold" Visibility="{Binding Delivery.Name, Converter={StaticResource HasValueToVis}}"/>
+                                            <TextBlock Text="{Binding Delivery.Address}" Style="{StaticResource Muted}" MaxWidth="200" HorizontalAlignment="Left"
+                                                       Visibility="{Binding Delivery.Address, Converter={StaticResource HasValueToVis}}"/>
+                                            <TextBlock Text="{Binding Delivery, Converter={x:Static v:DeliveryStateConverter.Instance}}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}"
+                                                       Visibility="{Binding Delivery.Address, Converter={StaticResource HasValueToVis}}"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+
+        <!-- Masalar -->
+        <ScrollViewer VerticalScrollBarVisibility="Auto" PanningMode="VerticalOnly">
+            <Grid>
+                <TextBlock Text="Bu salonda masa yok. Yönetim > Salon ve Masalar'dan ekleyin (veya Yönetim > Ayarlar > Demo restoran yükle)."
+                           Style="{StaticResource Muted}" FontSize="16" Margin="8" TextWrapping="Wrap" TextTrimming="None"
+                           Visibility="{Binding Tables.Count, Converter={StaticResource NoValueToVis}}"/>
+                <ItemsControl ItemsSource="{Binding Tables}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Width="170" Height="130" Margin="6" Padding="10"
+                                    Background="{Binding State, Converter={StaticResource TableStateBg}}"
+                                    BorderBrush="{Binding State, Converter={StaticResource TableStateBorder}}" BorderThickness="3"
+                                    HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                                    Command="{Binding DataContext.OpenTableCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="*"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" FontSize="13" Foreground="{StaticResource MutedTextBrush}"
+                                                   Visibility="{Binding GuestCount, Converter={StaticResource HasValueToVis}}">
+                                            <Run Text="👥"/><Run Text="{Binding GuestCount, Mode=OneWay}"/>
+                                        </TextBlock>
+                                        <TextBlock Text="{Binding Name}" FontSize="24" FontWeight="Bold"/>
+                                    </DockPanel>
+                                    <TextBlock Grid.Row="1" Text="{Binding OpenTotal, Converter={StaticResource Money}}" FontSize="20" FontWeight="SemiBold"
+                                               VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                    <DockPanel Grid.Row="2">
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding OpenedAt, Converter={StaticResource Elapsed}}" FontSize="12" Foreground="{StaticResource MutedTextBrush}"/>
+                                        <TextBlock Text="{Binding WaiterName}" FontSize="12" Foreground="{StaticResource MutedTextBrush}"/>
+                                    </DockPanel>
+                                </Grid>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Grid>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

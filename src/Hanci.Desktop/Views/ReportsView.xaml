@@ -1,0 +1,74 @@
+<UserControl x:Class="Hanci.Desktop.Views.ReportsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <ResourceDictionary Source="ReportTemplates.xaml"/>
+    </UserControl.Resources>
+
+    <DockPanel Margin="12">
+        <Button DockPanel.Dock="Bottom" Content="◀  Masalar" Command="{Binding BackCommand}" HorizontalAlignment="Left" MinWidth="140"/>
+        <TabControl>
+            <TabItem Header="Gün Raporları">
+                <DockPanel Margin="8">
+                    <DockPanel DockPanel.Dock="Left" Width="220" Margin="0,0,12,0">
+                        <Button DockPanel.Dock="Bottom" Content="🖨  Yazdır" Command="{Binding PrintDayCommand}"/>
+                        <ListBox ItemsSource="{Binding Days}" SelectedItem="{Binding SelectedDay}" DisplayMemberPath="Text" FontSize="16"/>
+                    </DockPanel>
+                    <ContentControl Content="{Binding DayReport}" ContentTemplate="{StaticResource DayReportTemplate}"/>
+                </DockPanel>
+            </TabItem>
+
+            <TabItem Header="Tarih Aralığı">
+                <DockPanel Margin="8">
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+                        <TextBlock Text="Başlangıç" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                        <DatePicker SelectedDate="{Binding RangeFrom}" FontSize="15" VerticalAlignment="Center"/>
+                        <TextBlock Text="Bitiş" VerticalAlignment="Center" Margin="16,0,6,0"/>
+                        <DatePicker SelectedDate="{Binding RangeTo}" FontSize="15" VerticalAlignment="Center"/>
+                        <Button Content="Göster" Command="{Binding LoadRangeCommand}" Style="{StaticResource PrimaryButton}" Margin="16,0,0,0"/>
+                    </StackPanel>
+                    <Grid Visibility="{Binding RangeReport, Converter={StaticResource HasValueToVis}}">
+                        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="24"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock FontSize="20" FontWeight="Bold">
+                                <Run Text="Net satış:"/> <Run Text="{Binding RangeReport.NetSales, Mode=OneWay, Converter={StaticResource Money}}"/>
+                                <Run Text="   Adisyon:"/> <Run Text="{Binding RangeReport.CheckCount, Mode=OneWay}"/>
+                            </TextBlock>
+                            <TextBlock Text="Günlere göre" Style="{StaticResource SectionTitle}"/>
+                            <ContentControl Content="{Binding RangeReport.SalesByDay}" ContentTemplate="{StaticResource AmountLines}"/>
+                            <TextBlock Text="Ödemeler" Style="{StaticResource SectionTitle}"/>
+                            <ContentControl Content="{Binding RangeReport.PaymentsByMethod}" ContentTemplate="{StaticResource AmountLines}"/>
+                        </StackPanel>
+                        <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+                            <StackPanel>
+                                <TextBlock Text="En çok satan ürünler" Style="{StaticResource SectionTitle}"/>
+                                <ContentControl Content="{Binding RangeReport.TopProducts}" ContentTemplate="{StaticResource AmountLines}"/>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+                </DockPanel>
+            </TabItem>
+
+            <TabItem Header="İşlem Kaydı (iptal, ikram...)">
+                <DockPanel Margin="8">
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+                        <DatePicker SelectedDate="{Binding RangeFrom}" FontSize="15" VerticalAlignment="Center"/>
+                        <TextBlock Text="–" VerticalAlignment="Center" Margin="6,0"/>
+                        <DatePicker SelectedDate="{Binding RangeTo}" FontSize="15" VerticalAlignment="Center"/>
+                        <ComboBox ItemsSource="{Binding AuditFilters}" DisplayMemberPath="Text" SelectedValuePath="Value"
+                                  SelectedValue="{Binding AuditFilter}" Width="200" Margin="12,0,0,0"/>
+                        <Button Content="Göster" Command="{Binding LoadAuditCommand}" Style="{StaticResource PrimaryButton}" Margin="12,0,0,0"/>
+                    </StackPanel>
+                    <DataGrid ItemsSource="{Binding Audit}" IsReadOnly="True">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Zaman" Binding="{Binding At}" Width="110"/>
+                            <DataGridTextColumn Header="Personel" Binding="{Binding User}" Width="160"/>
+                            <DataGridTextColumn Header="İşlem" Binding="{Binding Action}" Width="180"/>
+                            <DataGridTextColumn Header="Ayrıntı" Binding="{Binding Details}" Width="*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</UserControl>

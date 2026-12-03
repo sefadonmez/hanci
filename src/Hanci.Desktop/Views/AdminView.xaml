@@ -1,0 +1,711 @@
+<UserControl x:Class="Hanci.Desktop.Views.AdminView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Name="Root">
+    <UserControl.Resources>
+        <Style x:Key="Toolbar" TargetType="StackPanel">
+            <Setter Property="Orientation" Value="Horizontal"/>
+            <Setter Property="Margin" Value="0,0,0,8"/>
+        </Style>
+        <Style x:Key="DirtyRow" TargetType="DataGridRow">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsDirty}" Value="True">
+                    <Setter Property="Background" Value="{StaticResource PendingItemBrush}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="EditGrid" TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
+            <Style.Resources>
+                <!-- Hücre içindeki denetimler satıra sığsın (genel stilin alt boşluğu yazıyı kesiyordu) -->
+                <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+                    <Setter Property="FontSize" Value="14"/>
+                    <Setter Property="MinHeight" Value="34"/>
+                    <Setter Property="Margin" Value="0,2"/>
+                </Style>
+                <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                    <Setter Property="FontSize" Value="14"/>
+                    <Setter Property="MinHeight" Value="34"/>
+                    <Setter Property="Padding" Value="6,2"/>
+                    <Setter Property="Margin" Value="0,2"/>
+                </Style>
+                <Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+                    <Setter Property="Margin" Value="0"/>
+                    <Setter Property="HorizontalAlignment" Value="Center"/>
+                </Style>
+            </Style.Resources>
+            <Setter Property="AutoGenerateColumns" Value="False"/>
+            <Setter Property="CanUserAddRows" Value="False"/>
+            <Setter Property="CanUserDeleteRows" Value="False"/>
+            <Setter Property="RowStyle" Value="{StaticResource DirtyRow}"/>
+            <Setter Property="RowHeight" Value="44"/>
+            <!-- Düzenleme tablolarında sıralama kapalı: sıralama satırları yeniden çizerken açılır kutuların
+                 seçimini silebiliyordu. Liste zaten "Sıra" alanına göre gelir. -->
+            <Setter Property="CanUserSortColumns" Value="False"/>
+            <Setter Property="CanUserReorderColumns" Value="False"/>
+            <Setter Property="EnableRowVirtualization" Value="False"/>
+            <Setter Property="CellStyle">
+                <Setter.Value>
+                    <Style TargetType="DataGridCell">
+                        <Setter Property="BorderThickness" Value="0"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="DataGridCell">
+                                    <Border Background="{TemplateBinding Background}" Padding="4,0">
+                                        <ContentPresenter VerticalAlignment="Center"/>
+                                    </Border>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="RowDeleteButton" TargetType="Button" BasedOn="{StaticResource BaseButton}">
+            <Setter Property="MinHeight" Value="30"/>
+            <Setter Property="MinWidth" Value="0"/>
+            <Setter Property="Padding" Value="8,0"/>
+            <Setter Property="Margin" Value="2"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Foreground" Value="{StaticResource DangerBrush}"/>
+            <Setter Property="ToolTip" Value="Sil"/>
+        </Style>
+        <Style x:Key="Label" TargetType="TextBlock">
+            <Setter Property="Margin" Value="0,8,0,2"/>
+            <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}"/>
+        </Style>
+    </UserControl.Resources>
+
+    <DockPanel Margin="12">
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+            <Button Content="◀  Masalar" Command="{Binding BackCommand}" MinWidth="140"/>
+            <Button Content="⟳  Yenile" Command="{Binding ReloadAllCommand}" MinWidth="120"/>
+            <TextBlock Text="Sarı satırlar henüz kaydedilmedi. Geçici olarak kaldırmak için 'Aktif' kutusunu, tamamen kaldırmak için 'Sil'i kullanın."
+                       Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="12,0,0,0"/>
+        </DockPanel>
+
+        <TabControl FontSize="15" SelectedIndex="{Binding SelectedTab}">
+            <!-- ═══ Kategoriler ═══ -->
+            <TabItem Header="Kategoriler" Visibility="{Binding CanMenu, Converter={StaticResource BoolToVis}}">
+                <DockPanel Margin="8">
+                    <StackPanel DockPanel.Dock="Top" Style="{StaticResource Toolbar}">
+                        <Button Content="+ Kategori" Command="{Binding AddCategoryCommand}"/>
+                        <Button Content="Kaydet" Command="{Binding SaveCategoriesCommand}" Style="{StaticResource PrimaryButton}"/>
+                    </StackPanel>
+                    <DataGrid ItemsSource="{Binding Categories}" Style="{StaticResource EditGrid}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Ad" Binding="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
+                            <DataGridTemplateColumn Header="Üst kategori" Width="200">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <ComboBox ItemsSource="{Binding DataContext.ParentCategoryOptions, ElementName=Root}" DisplayMemberPath="Text" SelectedValuePath="Value"
+                                                  SelectedValue="{Binding ParentId, UpdateSourceTrigger=PropertyChanged}"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Hazırlık yeri (fiş nereye)" Width="220">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <ComboBox ItemsSource="{Binding DataContext.StationOptions, ElementName=Root}" DisplayMemberPath="Text" SelectedValuePath="Value"
+                                                  SelectedValue="{Binding StationId, UpdateSourceTrigger=PropertyChanged}"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Renk" Width="140">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <DockPanel>
+                                            <Border DockPanel.Dock="Left" Width="22" Height="22" CornerRadius="4" Margin="0,0,6,0"
+                                                    Background="{Binding Color, Converter={StaticResource ColorBrush}}"/>
+                                            <TextBox Text="{Binding Color, UpdateSourceTrigger=PropertyChanged}" VerticalContentAlignment="Center"/>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="Sıra" Binding="{Binding SortOrder, UpdateSourceTrigger=PropertyChanged}" Width="70"/>
+                            <DataGridCheckBoxColumn Header="Aktif" Binding="{Binding IsActive, UpdateSourceTrigger=PropertyChanged}" Width="70"/>
+                                <DataGridTemplateColumn Width="70">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Button Content="Sil" Style="{StaticResource RowDeleteButton}" Command="{Binding DataContext.DeleteCategoryCommand, ElementName=Root}" CommandParameter="{Binding}"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+
+            <!-- ═══ Ürünler ═══ -->
+            <TabItem Header="Ürünler" Visibility="{Binding CanMenu, Converter={StaticResource BoolToVis}}">
+                <Grid Margin="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="300"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <DockPanel Margin="0,0,12,0">
+                        <ComboBox DockPanel.Dock="Top" ItemsSource="{Binding ProductFilterOptions}" DisplayMemberPath="Text" SelectedValuePath="Value"
+                                  SelectedValue="{Binding ProductCategoryFilter}" Margin="0,0,0,6"/>
+                        <Button DockPanel.Dock="Top" Content="+ Yeni Ürün" Command="{Binding NewProductCommand}" Style="{StaticResource AccentButton}"/>
+                        <ListBox ItemsSource="{Binding FilteredProducts}" SelectedItem="{Binding SelectedProduct}" FontSize="15">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock>
+                                        <Run Text="{Binding Name, Mode=OneWay}"/>
+                                        <Run Foreground="{StaticResource DangerBrush}">
+                                            <Run.Style>
+                                                <Style TargetType="Run">
+                                                    <Setter Property="Text" Value=""/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsSoldOut}" Value="True"><Setter Property="Text" Value="(tükendi)"/></DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Run.Style>
+                                        </Run>
+                                    </TextBlock>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+
+                    <Border Grid.Column="1" Style="{StaticResource Card}" Visibility="{Binding Product, Converter={StaticResource HasValueToVis}}">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel DataContext="{Binding Product}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="16"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Ürün adı" Style="{StaticResource Label}"/>
+                                        <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" FontSize="17"/>
+                                        <TextBlock Text="Kategori" Style="{StaticResource Label}"/>
+                                        <ComboBox ItemsSource="{Binding DataContext.CategoryOptions, ElementName=Root}" DisplayMemberPath="Text" SelectedValuePath="Value"
+                                                  SelectedValue="{Binding CategoryId}"/>
+                                        <TextBlock Text="Açıklama" Style="{StaticResource Label}"/>
+                                        <TextBox Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Hazırlık yeri (boş = kategoriden)" Style="{StaticResource Label}"/>
+                                        <ComboBox ItemsSource="{Binding DataContext.StationOptions, ElementName=Root}" DisplayMemberPath="Text" SelectedValuePath="Value"
+                                                  SelectedValue="{Binding StationId}"/>
+                                        <TextBlock Text="KDV oranı (%)" Style="{StaticResource Label}"/>
+                                        <TextBox Text="{Binding VatRate, UpdateSourceTrigger=LostFocus}"/>
+                                        <TextBlock Text="Sıra" Style="{StaticResource Label}"/>
+                                        <TextBox Text="{Binding SortOrder, UpdateSourceTrigger=LostFocus}"/>
+                                    </StackPanel>
+                                </Grid>
+                                <WrapPanel Margin="0,10,0,0">
+                                    <CheckBox Content="Aktif (menüde görünür)" IsChecked="{Binding IsActive}" Margin="0,0,24,0"/>
+                                    <CheckBox Content="Tükendi" IsChecked="{Binding IsSoldOut}"/>
+                                </WrapPanel>
+
+                                <DockPanel Margin="0,16,0,4">
+                                    <ComboBox DockPanel.Dock="Right" Width="200" ItemsSource="{Binding DataContext.PriceListOptions, ElementName=Root}" DisplayMemberPath="Text" SelectedValuePath="Value"
+                                              SelectedValue="{Binding DataContext.ProductPriceListId, ElementName=Root}"/>
+                                    <TextBlock DockPanel.Dock="Right" Text="Fiyat listesi:" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <TextBlock Text="Porsiyonlar ve fiyatlar" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center"/>
+                                </DockPanel>
+                                <DataGrid ItemsSource="{Binding Portions}" Style="{StaticResource EditGrid}" MaxHeight="260">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Porsiyon" Binding="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
+                                        <DataGridTextColumn Header="Fiyat (₺)" Binding="{Binding Price, UpdateSourceTrigger=LostFocus, TargetNullValue=''}" Width="120"/>
+                                        <DataGridTextColumn Header="Reçete çarpanı" Binding="{Binding RecipeMultiplier, UpdateSourceTrigger=LostFocus}" Width="130"/>
+                                        <DataGridTemplateColumn Width="70">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <Button Content="Sil" MinHeight="30" Padding="6,0" Margin="2"
+                                                            Command="{Binding DataContext.RemovePortionCommand, ElementName=Root}" CommandParameter="{Binding}"/>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <Button Content="+ Porsiyon" Command="{Binding DataContext.AddPortionCommand, ElementName=Root}" HorizontalAlignment="Left"/>
+                                <TextBlock Text="Boş fiyat: bu listede fiyat yok, varsayılan listedeki fiyat kullanılır." Style="{StaticResource Muted}"/>
+
+                                <TextBlock Text="Seçenek grupları (pişirme, sos, ekstra...)" FontWeight="SemiBold" FontSize="16" Margin="0,16,0,4"/>
+                                <ItemsControl ItemsSource="{Binding ModifierGroups}">
+                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <CheckBox Content="{Binding Name}" IsChecked="{Binding IsChecked}" Margin="0,4,18,4"/>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                                    <Button Content="Ürünü Kaydet" Command="{Binding DataContext.SaveProductCommand, ElementName=Root}" Style="{StaticResource PrimaryButton}" MinWidth="200"/>
+                                    <Button Content="Ürünü Sil" Command="{Binding DataContext.DeleteProductCommand, ElementName=Root}" Style="{StaticResource DangerButton}" MinWidth="140"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Border>
+                </Grid>
+            </TabItem>
+
+            <!-- ═══ Seçenek grupları ═══ -->
+            <TabItem Header="Seçenekler" Visibility="{Binding CanMenu, Converter={StaticResource BoolToVis}}">
+                <Grid Margin="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="280"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <DockPanel Margin="0,0,12,0">
+                        <Button DockPanel.Dock="Top" Content="+ Seçenek Grubu" Command="{Binding AddModifierGroupCommand}" Style="{StaticResource AccentButton}"/>
+                        <ListBox ItemsSource="{Binding ModifierGroups}" SelectedItem="{Binding SelectedModifierGroup}" DisplayMemberPath="Name" FontSize="15"/>
+                    </DockPanel>
+                    <Border Grid.Column="1" Style="{StaticResource Card}" Visibility="{Binding SelectedModifierGroup, Converter={StaticResource HasValueToVis}}">
+                        <DockPanel DataContext="{Binding SelectedModifierGroup}">
+                            <StackPanel DockPanel.Dock="Top">
+                                <TextBlock Text="Grup adı" Style="{StaticResource Label}"/>
+                                <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" FontSize="17"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <StackPanel Margin="0,0,16,0">
+                                        <TextBlock Text="En az seçim (0 = isteğe bağlı)" Style="{StaticResource Label}"/>
+                                        <TextBox Text="{Binding MinSelect, UpdateSourceTrigger=LostFocus}" Width="120" HorizontalAlignment="Left"/>
+                                    </StackPanel>
+                                    <StackPanel Margin="0,0,16,0">
+                                        <TextBlock Text="En çok seçim (0 = sınırsız)" Style="{StaticResource Label}"/>
+                                        <TextBox Text="{Binding MaxSelect, UpdateSourceTrigger=LostFocus}" Width="120" HorizontalAlignment="Left"/>
+                                    </StackPanel>
+                                    <CheckBox Content="Aktif" IsChecked="{Binding IsActive}" VerticalAlignment="Bottom" Margin="0,0,0,8"/>
+                                </StackPanel>
+                                <TextBlock Text="Seçenekler" FontWeight="SemiBold" FontSize="16" Margin="0,12,0,4"/>
+                            </StackPanel>
+                            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+                                <Button Content="+ Seçenek" Command="{Binding DataContext.AddModifierCommand, ElementName=Root}"/>
+                                <Button Content="Grubu Kaydet" Command="{Binding DataContext.SaveModifierGroupCommand, ElementName=Root}" Style="{StaticResource PrimaryButton}"/>
+                                <Button Content="Grubu Sil" Command="{Binding DataContext.DeleteModifierGroupCommand, ElementName=Root}" Style="{StaticResource DangerButton}"/>
+                            </StackPanel>
+                            <DataGrid ItemsSource="{Binding Modifiers}" Style="{StaticResource EditGrid}">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Seçenek" Binding="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
+                                    <DataGridTextColumn Header="Fiyat farkı (₺)" Binding="{Binding PriceDelta, UpdateSourceTrigger=LostFocus}" Width="140"/>
+                                    <DataGridTextColumn Header="Sıra" Binding="{Binding SortOrder, UpdateSourceTrigger=LostFocus}" Width="70"/>
+                                    <DataGridCheckBoxColumn Header="Aktif" Binding="{Binding IsActive, UpdateSourceTrigger=PropertyChanged}" Width="70"/>
+                                <DataGridTemplateColumn Width="70">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Button Content="Sil" Style="{StaticResource RowDeleteButton}" Command="{Binding DataContext.RemoveModifierCommand, ElementName=Root}" CommandParameter="{Binding}"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </Border>
+                </Grid>
+            </TabItem>
+
+            <!-- ═══ Salonlar ve masalar ═══ -->
+            <TabItem Header="Salon ve Masalar" Visibility="{Binding CanSettings, Converter={StaticResource BoolToVis}}">
+                <Grid Margin="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="440"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <DockPanel Margin="0,0,12,0">
+                        <StackPanel DockPanel.Dock="Top" Style="{StaticResource Toolbar}">
+                            <Button Content="+ Salon" Command="{Binding AddAreaCommand}"/>
+                            <Button Content="Salonları Kaydet" Command="{Binding SaveAreasCommand}" Style="{StaticResource PrimaryButton}"/>
+                        </StackPanel>
+                        <DataGrid ItemsSource="{Binding Areas}" SelectedItem="{Binding SelectedArea}" Style="{StaticResource EditGrid}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Salon" Binding="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
+                                <DataGridTemplateColumn Header="Fiyat listesi" Width="150">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <ComboBox ItemsSource="{Binding DataContext.PriceListOptions, ElementName=Root}" DisplayMemberPath="Text" SelectedValuePath="Value"
+                                                      SelectedValue="{Binding PriceListId, UpdateSourceTrigger=PropertyChanged}"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Sıra" Binding="{Binding SortOrder, UpdateSourceTrigger=PropertyChanged}" Width="55"/>
+                                <DataGridCheckBoxColumn Header="Aktif" Binding="{Binding IsActive, UpdateSourceTrigger=PropertyChanged}" Width="55"/>
+                                <DataGridTemplateColumn Width="70">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Button Content="Sil" Style="{StaticResource RowDeleteButton}" Command="{Binding DataContext.DeleteAreaCommand, ElementName=Root}" CommandParameter="{Binding}"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                    <DockPanel Grid.Column="1">
+                        <StackPanel DockPanel.Dock="Top" Style="{StaticResource Toolbar}">
+                            <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,12,0">
+                                <Run Text="Masalar:"/> <Run Text="{Binding SelectedArea.Name, Mode=OneWay}"/>
+                            </TextBlock>
+                            <Button Content="+ Masa" Command="{Binding AddTableCommand}"/>
+                            <Button Content="Toplu Ekle..." Command="{Binding AddTablesBulkCommand}"/>
+                            <Button Content="Masaları Kaydet" Command="{Binding SaveTablesCommand}" Style="{StaticResource PrimaryButton}"/>
+                        </StackPanel>
+                        <DataGrid ItemsSource="{Binding AreaTables}" Style="{StaticResource EditGrid}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Masa" Binding="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
+                                <DataGridTextColumn Header="Kişi" Binding="{Binding Capacity, UpdateSourceTrigger=PropertyChanged}" Width="70"/>
+                                <DataGridTemplateColumn Header="Şekil" Width="140">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <ComboBox ItemsSource="{Binding DataContext.ShapeOptions, ElementName=Root}" DisplayMemberPath="Text" SelectedValuePath="Value"
+                                                      SelectedValue="{Binding Shape, UpdateSourceTrigger=PropertyChanged}"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridCheckBoxColumn Header="Aktif" Binding="{Binding IsActive, UpdateSourceTrigger=PropertyChanged}" Width="70"/>
+                                <DataGridTemplateColumn Width="70">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Button Content="Sil" Style="{StaticResource RowDeleteButton}" Command="{Binding DataContext.DeleteTableCommand, ElementName=Root}" CommandParameter="{Binding}"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                </Grid>
+            </TabItem>
+
+            <!-- ═══ Personel ve yetkiler ═══ -->
+            <TabItem Header="Personel ve Yetkiler" Visibility="{Binding CanUsers, Converter={StaticResource BoolToVis}}">
+                <Grid Margin="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="420"/>
+                    </Grid.ColumnDefinitions>
+                    <DockPanel Margin="0,0,12,0">
+                        <StackPanel DockPanel.Dock="Top" Style="{StaticResource Toolbar}">
+                            <Button Content="+ Personel" Command="{Binding AddUserCommand}"/>
+                            <Button Content="Personeli Kaydet" Command="{Binding SaveUsersCommand}" Style="{StaticResource PrimaryButton}"/>
+                            <TextBlock Text="Yeni PIN: 4-6 rakam. Boş bırakılırsa PIN değişmez." Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                        </StackPanel>
+                        <DataGrid ItemsSource="{Binding Users}" Style="{StaticResource EditGrid}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Ad Soyad" Binding="{Binding FullName, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
+                                <DataGridTextColumn Header="Kullanıcı adı" Binding="{Binding Username, UpdateSourceTrigger=PropertyChanged}" Width="140"/>
+                                <DataGridTemplateColumn Header="Rol" Width="150">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <ComboBox ItemsSource="{Binding DataContext.RoleOptions, ElementName=Root}" DisplayMemberPath="Text" SelectedValuePath="Value"
+                                                      SelectedValue="{Binding RoleId, UpdateSourceTrigger=PropertyChanged}"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Yeni PIN" Binding="{Binding NewPin, UpdateSourceTrigger=PropertyChanged}" Width="100"/>
+                                <DataGridCheckBoxColumn Header="Aktif" Binding="{Binding IsActive, UpdateSourceTrigger=PropertyChanged}" Width="60"/>
+                                <DataGridTemplateColumn Width="70">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Button Content="Sil" Style="{StaticResource RowDeleteButton}" Command="{Binding DataContext.DeleteUserCommand, ElementName=Root}" CommandParameter="{Binding}"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                    <DockPanel Grid.Column="1">
+                        <StackPanel DockPanel.Dock="Top" Style="{StaticResource Toolbar}">
+                            <ComboBox ItemsSource="{Binding Roles}" SelectedItem="{Binding SelectedRole}" DisplayMemberPath="Name" Width="170"/>
+                            <Button Content="+ Rol" Command="{Binding AddRoleCommand}"/>
+                            <Button Content="Rolleri Kaydet" Command="{Binding SaveRolesCommand}" Style="{StaticResource PrimaryButton}"/>
+                            <Button Content="Rolü Sil" Command="{Binding DeleteRoleCommand}" Style="{StaticResource DangerButton}"/>
+                        </StackPanel>
+                        <Border Style="{StaticResource Card}" DataContext="{Binding SelectedRole}" Visibility="{Binding Converter={StaticResource HasValueToVis}}">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Top">
+                                    <TextBlock Text="Rol adı" Style="{StaticResource Label}"/>
+                                    <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"/>
+                                    <TextBlock Text="Yetkiler" FontWeight="SemiBold" Margin="0,10,0,4"/>
+                                </StackPanel>
+                                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                    <ItemsControl ItemsSource="{Binding Permissions}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <CheckBox Content="{Binding Name}" IsChecked="{Binding IsChecked}" Margin="0,4"/>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </DockPanel>
+                        </Border>
+                    </DockPanel>
+                </Grid>
+            </TabItem>
+
+            <!-- ═══ Yazıcılar ve cihazlar ═══ -->
+            <TabItem Header="Yazıcı ve Cihazlar" Visibility="{Binding CanSettings, Converter={StaticResource BoolToVis}}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="8">
+                    <StackPanel>
+                        <StackPanel Style="{StaticResource Toolbar}">
+                            <TextBlock Text="Yazıcılar" Style="{StaticResource Title}" Margin="0,0,16,0"/>
+                            <Button Content="+ Yazıcı" Command="{Binding AddPrinterCommand}"/>
+                            <Button Content="Kaydet" Command="{Binding SavePrintersCommand}" Style="{StaticResource PrimaryButton}"/>
+                        </StackPanel>
+                        <TextBlock Text="Ağ yazıcısı için IP adresi (port genelde 9100). USB yazıcı için Windows'taki yazıcı adı." Style="{StaticResource Muted}" Margin="0,0,0,4"/>
+                        <DataGrid ItemsSource="{Binding Printers}" Style="{StaticResource EditGrid}" MinHeight="120">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Ad" Binding="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
+                                <DataGridTemplateColumn Header="Bağlantı" Width="200">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <ComboBox ItemsSource="{Binding DataContext.ConnectionOptions, ElementName=Root}" DisplayMemberPath="Text" SelectedValuePath="Value"
+                                                      SelectedValue="{Binding Connection, UpdateSourceTrigger=PropertyChanged}"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="IP / Yazıcı adı" Binding="{Binding Address, UpdateSourceTrigger=PropertyChanged}" Width="200"/>
+                                <DataGridTextColumn Header="Port" Binding="{Binding Port, UpdateSourceTrigger=PropertyChanged}" Width="70"/>
+                                <DataGridTemplateColumn Header="Kağıt" Width="100">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <ComboBox ItemsSource="{Binding DataContext.PaperOptions, ElementName=Root}" DisplayMemberPath="Text" SelectedValuePath="Value"
+                                                      SelectedValue="{Binding PaperWidthMm, UpdateSourceTrigger=PropertyChanged}"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="Arızada yedek" Width="170">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <ComboBox ItemsSource="{Binding DataContext.PrinterOptions, ElementName=Root}" DisplayMemberPath="Text" SelectedValuePath="Value"
+                                                      SelectedValue="{Binding FallbackPrinterId, UpdateSourceTrigger=PropertyChanged}"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridCheckBoxColumn Header="Aktif" Binding="{Binding IsActive, UpdateSourceTrigger=PropertyChanged}" Width="60"/>
+                                <DataGridTemplateColumn Width="90">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Button Content="Test" MinHeight="30" Padding="6,0" Margin="2"
+                                                    Command="{Binding DataContext.TestPrinterCommand, ElementName=Root}" CommandParameter="{Binding}"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Width="70">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Button Content="Sil" Style="{StaticResource RowDeleteButton}" Command="{Binding DataContext.DeletePrinterCommand, ElementName=Root}" CommandParameter="{Binding}"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+
+                        <StackPanel Style="{StaticResource Toolbar}" Margin="0,16,0,8">
+                            <TextBlock Text="Hazırlık yerleri" Style="{StaticResource Title}" Margin="0,0,16,0"/>
+                            <Button Content="+ Hazırlık Yeri" Command="{Binding AddStationCommand}"/>
+                            <Button Content="Kaydet" Command="{Binding SaveStationsCommand}" Style="{StaticResource PrimaryButton}"/>
+                        </StackPanel>
+                        <TextBlock Text="Örn. Mutfak, Bar, Tatlı. İçecekler Bar'a, yemekler Mutfak'a gider; kategori veya üründen seçilir." Style="{StaticResource Muted}" Margin="0,0,0,4"/>
+                        <DataGrid ItemsSource="{Binding Stations}" Style="{StaticResource EditGrid}" MinHeight="100">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Ad" Binding="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
+                                <DataGridTemplateColumn Header="Yazıcı" Width="220">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <ComboBox ItemsSource="{Binding DataContext.PrinterOptions, ElementName=Root}" DisplayMemberPath="Text" SelectedValuePath="Value"
+                                                      SelectedValue="{Binding PrinterId, UpdateSourceTrigger=PropertyChanged}"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridCheckBoxColumn Header="Aktif" Binding="{Binding IsActive, UpdateSourceTrigger=PropertyChanged}" Width="60"/>
+                                <DataGridTemplateColumn Width="70">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Button Content="Sil" Style="{StaticResource RowDeleteButton}" Command="{Binding DataContext.DeleteStationCommand, ElementName=Root}" CommandParameter="{Binding}"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+
+                        <StackPanel Style="{StaticResource Toolbar}" Margin="0,16,0,8">
+                            <TextBlock Text="Cihazlar (PC / tablet)" Style="{StaticResource Title}" Margin="0,0,16,0"/>
+                            <Button Content="Kaydet" Command="{Binding SaveTerminalsCommand}" Style="{StaticResource PrimaryButton}"/>
+                        </StackPanel>
+                        <DataGrid ItemsSource="{Binding Terminals}" Style="{StaticResource EditGrid}" MinHeight="100">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Ad" Binding="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
+                                <DataGridTemplateColumn Header="Tür" Width="170">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <ComboBox ItemsSource="{Binding DataContext.TerminalTypeOptions, ElementName=Root}" DisplayMemberPath="Text" SelectedValuePath="Value"
+                                                      SelectedValue="{Binding Type, UpdateSourceTrigger=PropertyChanged}"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="Fiş yazıcısı" Width="200">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <ComboBox ItemsSource="{Binding DataContext.PrinterOptions, ElementName=Root}" DisplayMemberPath="Text" SelectedValuePath="Value"
+                                                      SelectedValue="{Binding ReceiptPrinterId, UpdateSourceTrigger=PropertyChanged}"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Son görülme" Binding="{Binding LastSeenAt, Converter={StaticResource LocalTime}}" IsReadOnly="True" Width="150"/>
+                                <DataGridCheckBoxColumn Header="Aktif" Binding="{Binding IsActive, UpdateSourceTrigger=PropertyChanged}" Width="60"/>
+                                <DataGridTemplateColumn Width="70">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Button Content="Sil" Style="{StaticResource RowDeleteButton}" Command="{Binding DataContext.DeleteTerminalCommand, ElementName=Root}" CommandParameter="{Binding}"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+
+                        <StackPanel Margin="0,16,0,0" Visibility="{Binding FailedTickets.Count, Converter={StaticResource HasValueToVis}}">
+                            <TextBlock Text="Yazdırılamayan fişler" Style="{StaticResource Title}" Foreground="{StaticResource DangerBrush}"/>
+                            <ItemsControl ItemsSource="{Binding FailedTickets}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel Margin="0,2">
+                                            <Button DockPanel.Dock="Right" Content="Yoksay" Command="{Binding DataContext.DismissTicketCommand, ElementName=Root}" CommandParameter="{Binding}"/>
+                                            <Button DockPanel.Dock="Right" Content="Tekrar Yazdır" Command="{Binding DataContext.ReprintCommand, ElementName=Root}" CommandParameter="{Binding}" Style="{StaticResource PrimaryButton}"/>
+                                            <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                                                <Run Text="{Binding Station, Mode=OneWay}" FontWeight="SemiBold"/>
+                                                <Run Text=" · Adisyon #"/><Run Text="{Binding CheckNo, Mode=OneWay}"/>
+                                                <Run Text=" · "/><Run Text="{Binding CreatedAt, Mode=OneWay, Converter={StaticResource LocalTime}}"/>
+                                                <Run Text=" · "/><Run Text="{Binding Error, Mode=OneWay}" Foreground="{StaticResource DangerBrush}"/>
+                                            </TextBlock>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ═══ Ödeme tipleri ve fiyat listeleri ═══ -->
+            <TabItem Header="Ödeme ve Fiyat" Visibility="{Binding CanSettings, Converter={StaticResource BoolToVis}}">
+                <Grid Margin="8">
+                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="16"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Top" Style="{StaticResource Toolbar}">
+                            <TextBlock Text="Ödeme tipleri" Style="{StaticResource Title}" Margin="0,0,16,0"/>
+                            <Button Content="+ Ekle" Command="{Binding AddPaymentMethodCommand}"/>
+                            <Button Content="Kaydet" Command="{Binding SavePaymentMethodsCommand}" Style="{StaticResource PrimaryButton}"/>
+                        </StackPanel>
+                        <DataGrid ItemsSource="{Binding PaymentMethods}" Style="{StaticResource EditGrid}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Ad" Binding="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
+                                <DataGridTemplateColumn Header="Tür" Width="140">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <ComboBox ItemsSource="{Binding DataContext.PaymentKindOptions, ElementName=Root}" DisplayMemberPath="Text" SelectedValuePath="Value"
+                                                      SelectedValue="{Binding Kind, UpdateSourceTrigger=PropertyChanged}"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Sıra" Binding="{Binding SortOrder, UpdateSourceTrigger=PropertyChanged}" Width="60"/>
+                                <DataGridCheckBoxColumn Header="Aktif" Binding="{Binding IsActive, UpdateSourceTrigger=PropertyChanged}" Width="60"/>
+                                <DataGridTemplateColumn Width="70">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Button Content="Sil" Style="{StaticResource RowDeleteButton}" Command="{Binding DataContext.DeletePaymentMethodCommand, ElementName=Root}" CommandParameter="{Binding}"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                    <DockPanel Grid.Column="2">
+                        <StackPanel DockPanel.Dock="Top" Style="{StaticResource Toolbar}">
+                            <TextBlock Text="Fiyat listeleri" Style="{StaticResource Title}" Margin="0,0,16,0"/>
+                            <Button Content="+ Ekle" Command="{Binding AddPriceListCommand}"/>
+                            <Button Content="Kaydet" Command="{Binding SavePriceListsCommand}" Style="{StaticResource PrimaryButton}"/>
+                        </StackPanel>
+                        <TextBlock DockPanel.Dock="Bottom" TextWrapping="Wrap" Style="{StaticResource Muted}" Margin="0,8,0,0"
+                                   Text="Örn. Bahçe veya Paket için farklı fiyat. Salona fiyat listesi atanır; ürün fiyatları Ürünler sekmesinden liste seçilerek girilir."/>
+                        <DataGrid ItemsSource="{Binding PriceLists}" Style="{StaticResource EditGrid}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Ad" Binding="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
+                                <DataGridCheckBoxColumn Header="Varsayılan" Binding="{Binding IsDefault, UpdateSourceTrigger=PropertyChanged}" Width="90"/>
+                                <DataGridCheckBoxColumn Header="Aktif" Binding="{Binding IsActive, UpdateSourceTrigger=PropertyChanged}" Width="60"/>
+                                <DataGridTemplateColumn Width="70">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Button Content="Sil" Style="{StaticResource RowDeleteButton}" Command="{Binding DataContext.DeletePriceListCommand, ElementName=Root}" CommandParameter="{Binding}"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                </Grid>
+            </TabItem>
+
+            <!-- ═══ Müşteriler (paket servis) ═══ -->
+            <TabItem Header="Müşteriler" Visibility="{Binding CanSettings, Converter={StaticResource BoolToVis}}">
+                <DockPanel Margin="8">
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button Content="+ Ekle" Command="{Binding AddCustomerCommand}"/>
+                            <Button Content="Kaydet" Command="{Binding SaveCustomersCommand}" Style="{StaticResource PrimaryButton}"/>
+                        </StackPanel>
+                        <TextBlock Text="Müşteriler" Style="{StaticResource Title}" Margin="0,0,16,0" VerticalAlignment="Center"/>
+                        <Button DockPanel.Dock="Right" Content="🔍 Ara" Command="{Binding SearchCustomersCommand}"/>
+                        <TextBox Text="{Binding CustomerSearch, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,4,2" ToolTip="Ad, telefon veya adres (boş: tümü)">
+                            <TextBox.InputBindings><KeyBinding Key="Return" Command="{Binding SearchCustomersCommand}"/></TextBox.InputBindings>
+                        </TextBox>
+                    </DockPanel>
+                    <TextBlock DockPanel.Dock="Bottom" TextWrapping="Wrap" Style="{StaticResource Muted}" Margin="0,8,0,0"
+                               Text="Paket siparişte telefon yazılınca müşteri buradan bulunur ve adresi otomatik gelir. Yeni numaralar siparişte otomatik kaydedilir. Sipariş sayısı ve toplam, ödenmiş siparişlerden hesaplanır."/>
+                    <DataGrid ItemsSource="{Binding Customers}" Style="{StaticResource EditGrid}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Ad Soyad" Binding="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Width="190"/>
+                            <DataGridTextColumn Header="Telefon" Binding="{Binding Phone, UpdateSourceTrigger=PropertyChanged}" Width="140"/>
+                            <DataGridTextColumn Header="Adres" Binding="{Binding Address, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
+                            <DataGridTextColumn Header="Tarif" Binding="{Binding Directions, UpdateSourceTrigger=PropertyChanged}" Width="170"/>
+                            <DataGridTextColumn Header="Not" Binding="{Binding Note, UpdateSourceTrigger=PropertyChanged}" Width="150"/>
+                            <DataGridTextColumn Header="Sipariş" Binding="{Binding OrderCount}" IsReadOnly="True" Width="70"/>
+                            <DataGridTextColumn Header="Toplam" Binding="{Binding TotalSpent, Converter={StaticResource Money}}" IsReadOnly="True" Width="110"/>
+                            <DataGridTextColumn Header="Son sipariş" Binding="{Binding LastOrderAt, Converter={StaticResource LocalTime}}" IsReadOnly="True" Width="130"/>
+                            <DataGridTemplateColumn Width="70">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Button Content="Sil" Style="{StaticResource RowDeleteButton}" Command="{Binding DataContext.DeleteCustomerCommand, ElementName=Root}" CommandParameter="{Binding}"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+
+            <!-- ═══ Ayarlar ═══ -->
+            <TabItem Header="Ayarlar ve Yedek" Visibility="{Binding CanSettings, Converter={StaticResource BoolToVis}}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="8">
+                    <StackPanel MaxWidth="900" HorizontalAlignment="Left">
+                        <TextBlock Text="Genel Ayarlar" Style="{StaticResource Title}"/>
+                        <ItemsControl ItemsSource="{Binding Settings}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,4">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="300"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Label}" FontWeight="SemiBold"/>
+                                            <TextBlock Text="{Binding Hint}" Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" TextTrimming="None"
+                                                       Visibility="{Binding Hint, Converter={StaticResource HasValueToVis}}"/>
+                                        </StackPanel>
+                                        <TextBox Grid.Column="1" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" MinHeight="34" VerticalContentAlignment="Center"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button Content="Ayarları Kaydet" Command="{Binding SaveSettingsCommand}" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left" MinWidth="200" Margin="0,8,0,0"/>
+
+                        <TextBlock Text="Yedekleme" Style="{StaticResource Title}" Margin="0,24,0,4"/>
+                        <TextBlock Text="Ana PC her gün ayarlanan saatte otomatik yedek alır. Yedek klasörünü harici diske veya bulut klasörüne (OneDrive, Google Drive) ayarlamanız önerilir."
+                                   Style="{StaticResource Muted}" TextWrapping="Wrap" TextTrimming="None"/>
+                        <TextBlock Text="{Binding BackupStatus}" Margin="0,6" TextWrapping="Wrap"/>
+                        <Button Content="Şimdi Yedekle" Command="{Binding BackupNowCommand}" HorizontalAlignment="Left" MinWidth="200"/>
+
+                        <TextBlock Text="Demo" Style="{StaticResource Title}" Margin="0,24,0,4"/>
+                        <TextBlock Text="Denemek için örnek salonlar, masalar, menü ve personel yükler. Gerçek kullanıma başlamadan önce yükleyin veya hiç yüklemeyin."
+                                   Style="{StaticResource Muted}" TextWrapping="Wrap" TextTrimming="None"/>
+                        <Button Content="Demo Restoran Yükle" Command="{Binding LoadDemoCommand}" Style="{StaticResource AccentButton}" HorizontalAlignment="Left" MinWidth="200"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</UserControl>

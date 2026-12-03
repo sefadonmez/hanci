@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Hanci.Contracts/Hanci.Contracts.csproj" />
+    <Project Path="src/Hanci.Desktop/Hanci.Desktop.csproj" />
+    <Project Path="src/Hanci.Domain/Hanci.Domain.csproj" />
+    <Project Path="src/Hanci.Guncelleyici/Hanci.Guncelleyici.csproj" />
+    <Project Path="src/Hanci.Infrastructure/Hanci.Infrastructure.csproj" />
+    <Project Path="src/Hanci.Server/Hanci.Server.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Hanci.Tests/Hanci.Tests.csproj" />
+  </Folder>
+</Solution>

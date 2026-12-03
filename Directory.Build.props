@@ -1,0 +1,9 @@
+﻿<Project>
+  <!-- TÃ¼m projelerin ortak sÃ¼rÃ¼mÃ¼. Yeni sÃ¼rÃ¼m Ã§Ä±karÄ±rken sadece burasÄ± deÄŸiÅŸir (Hanci-Paketle.ps1 okur). -->
+  <PropertyGroup>
+    <Version>1.0.0</Version>
+    <Product>HancÄ±</Product>
+    <Copyright>GPL-3.0 â€“ HancÄ± katkÄ±cÄ±larÄ±</Copyright>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+</Project>

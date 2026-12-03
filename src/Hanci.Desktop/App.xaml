@@ -1,0 +1,24 @@
+<Application x:Class="Hanci.Desktop.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:t="clr-namespace:Hanci.Desktop.Themes"
+             ShutdownMode="OnMainWindowClose">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Themes/Theme.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+
+            <t:BoolToVisibilityConverter x:Key="BoolToVis"/>
+            <t:BoolToVisibilityConverter x:Key="InvBoolToVis" Invert="True"/>
+            <t:HasValueToVisibilityConverter x:Key="HasValueToVis"/>
+            <t:HasValueToVisibilityConverter x:Key="NoValueToVis" Invert="True"/>
+            <t:TableStateToBrushConverter x:Key="TableStateBg"/>
+            <t:TableStateToBrushConverter x:Key="TableStateBorder" Border="True"/>
+            <t:ColorStringToBrushConverter x:Key="ColorBrush"/>
+            <t:MoneyConverter x:Key="Money"/>
+            <t:ElapsedConverter x:Key="Elapsed"/>
+            <t:LocalTimeConverter x:Key="LocalTime"/>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

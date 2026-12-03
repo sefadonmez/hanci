@@ -1,0 +1,130 @@
+<UserControl x:Class="Hanci.Desktop.Views.UpdateView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Yönetim > Güncelleme -->
+    <DockPanel Margin="28,20">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,16">
+            <Button DockPanel.Dock="Left" Content="← Ana Menü" Command="{Binding BackCommand}" Margin="0,0,16,0"/>
+            <TextBlock Text="Güncelleme" Style="{StaticResource Title}" FontSize="28" VerticalAlignment="Center" Margin="0"/>
+        </DockPanel>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto" PanningMode="VerticalOnly">
+            <Grid MaxWidth="1100" HorizontalAlignment="Left">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="3*"/>
+                    <ColumnDefinition Width="20"/>
+                    <ColumnDefinition Width="2*"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- Sol: durum ve yeni sürüm -->
+                <StackPanel Grid.Column="0">
+                    <Border Style="{StaticResource Card}" Padding="24,20" Margin="0,0,0,16">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Muted}" Text="Kurulu sürüm"/>
+                            <TextBlock FontSize="30" FontWeight="Bold"><Run Text="Hancı "/><Run Text="{Binding CurrentVersion, Mode=OneWay}"/></TextBlock>
+                            <TextBlock Text="{Binding StateText}" FontSize="16" Margin="0,8,0,0" TextWrapping="Wrap"/>
+                            <ProgressBar Height="10" Margin="0,10,0,0" IsIndeterminate="True" Foreground="{StaticResource PrimaryBrush}"
+                                         Background="{StaticResource BackgroundBrush}" BorderThickness="0"
+                                         Visibility="{Binding IsWorking, Converter={StaticResource BoolToVis}}"/>
+
+                            <Border Background="#FDE4E1" CornerRadius="4" Padding="12,8" Margin="0,12,0,0"
+                                    Visibility="{Binding Status.CheckError, Converter={StaticResource HasValueToVis}}">
+                                <TextBlock Text="{Binding Status.CheckError}" Foreground="{StaticResource DangerBrush}" TextWrapping="Wrap"/>
+                            </Border>
+
+                            <Border CornerRadius="4" Padding="12,8" Margin="0,12,0,0"
+                                    Visibility="{Binding Status.LastResult, Converter={StaticResource HasValueToVis}}">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="Background" Value="#FDE4E1"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Status.LastResultOk}" Value="True">
+                                                <Setter Property="Background" Value="#E7F5EC"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <TextBlock TextWrapping="Wrap"><Run Text="Son güncelleme: " FontWeight="SemiBold"/><Run Text="{Binding Status.LastResult, Mode=OneWay}"/></TextBlock>
+                            </Border>
+
+                            <Button Content="🔍  Güncellemeleri Kontrol Et" Command="{Binding CheckCommand}" HorizontalAlignment="Left" Margin="0,16,0,0" MinWidth="260"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Yeni sürüm -->
+                    <Border Style="{StaticResource Card}" Padding="24,20" Margin="0,0,0,16"
+                            Visibility="{Binding Available, Converter={StaticResource HasValueToVis}}">
+                        <StackPanel>
+                            <TextBlock FontSize="24" FontWeight="SemiBold" Foreground="{StaticResource PrimaryBrush}">
+                                <Run Text="Yeni sürüm: Hancı "/><Run Text="{Binding Available.Version, Mode=OneWay}"/>
+                            </TextBlock>
+                            <TextBlock Text="{Binding AvailableInfo}" Style="{StaticResource Muted}" Margin="0,2,0,10"/>
+                            <TextBlock Text="Neler değişti" FontWeight="SemiBold" FontSize="15"/>
+                            <TextBlock Text="{Binding Available.Notes}" TextWrapping="Wrap" FontSize="15" Margin="0,4,0,0" LineHeight="22"/>
+
+                            <StackPanel Visibility="{Binding IsReady, Converter={StaticResource BoolToVis}}" Margin="0,18,0,0">
+                                <WrapPanel>
+                                    <Button Content="⬆  Şimdi Güncelle" Style="{StaticResource PrimaryButton}" Command="{Binding InstallNowCommand}"
+                                            MinWidth="220" Height="56" FontSize="18" Margin="0,0,10,0"
+                                            IsEnabled="{Binding CanInstallNow}"/>
+                                    <Button Command="{Binding ToggleDayEndCommand}" MinWidth="240" Height="56" FontSize="16"
+                                            IsEnabled="{Binding CanInstallNow}">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource BaseButton}">
+                                                <Setter Property="Content" Value="🌙  Gün Sonunda Güncelle"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding ScheduledForDayEnd}" Value="True">
+                                                        <Setter Property="Content" Value="✓  Gün sonunda kurulacak (iptal)"/>
+                                                        <Setter Property="Background" Value="{StaticResource AccentBrush}"/>
+                                                        <Setter Property="Foreground" Value="White"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                </WrapPanel>
+                                <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,10,0,0"
+                                           Text="Güncellemeden önce veritabanının yedeği otomatik alınır. Yeni sürüm açılmazsa eski sürüme ve yedeğe kendiliğinden dönülür. &quot;Gün sonunda&quot; seçilirse güncelleme, gün sonu (Z raporu) alındıktan sonra kurulur."/>
+                                <Border Background="#FEF3C7" CornerRadius="4" Padding="12,8" Margin="0,12,0,0"
+                                        Visibility="{Binding ShowNotInstalledHint, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock TextWrapping="Wrap" Text="Bu Ana PC kurulum programıyla kurulmamış (geliştirme ortamı). Güncelleme kontrol edilip indirilebilir ama kurulamaz."/>
+                                </Border>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- Sağ: ayarlar -->
+                <StackPanel Grid.Column="2">
+                    <Border Style="{StaticResource Card}" Padding="20,18" Margin="0,0,0,16">
+                        <StackPanel>
+                            <TextBlock Text="İnternet yoksa" FontWeight="SemiBold" FontSize="17"/>
+                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,10"
+                                       Text="Güncelleme dosyalarını (surum.json, surum.json.sig ve kurulum dosyası) USB belleğe kopyalayıp buradan yükleyin. İmza doğrulanmadan kurulmaz."/>
+                            <Button Content="📁  Dosyadan Güncelle" Command="{Binding ImportCommand}" HorizontalAlignment="Left" MinWidth="220"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}" Padding="20,18" Margin="0,0,0,16">
+                        <StackPanel>
+                            <TextBlock Text="Güncelleme adresi" FontWeight="SemiBold" FontSize="17"/>
+                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,8"
+                                       Text="Yeni sürümlerin yayınlandığı adres (surum.json'un bulunduğu klasör). Ana PC günde bir kez kontrol eder."/>
+                            <TextBox Text="{Binding UpdateUrl, UpdateSourceTrigger=PropertyChanged}" FontSize="14"/>
+                            <Button Content="Kaydet" Command="{Binding SaveUrlCommand}" HorizontalAlignment="Left" MinWidth="120" Margin="0,6,0,0"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}" Padding="20,18">
+                        <StackPanel>
+                            <TextBlock Text="Diğer bilgisayarlar" FontWeight="SemiBold" FontSize="17"/>
+                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                       Text="Garson bilgisayarları yeni sürümü internetten değil Ana PC'den alır: Ana PC güncellenince her bilgisayar bağlanırken kendini günceller ve yeniden açılır."/>
+                            <TextBlock Margin="0,8,0,0" Style="{StaticResource Muted}"><Run Text="Bu bilgisayardaki program: "/><Run Text="{Binding ClientVersion, Mode=OneWay}" FontWeight="SemiBold"/></TextBlock>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

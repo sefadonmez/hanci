@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Güncelleme imzasını doğrulayan açık anahtar (özel anahtar depoda DEĞİL) -->
+    <EmbeddedResource Include="guncelleme-imza.pub.pem" LogicalName="Hanci.Contracts.guncelleme-imza.pub.pem" />
+  </ItemGroup>
+
+</Project>

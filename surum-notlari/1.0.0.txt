@@ -1,0 +1,1 @@
+İlk sürüm: adisyon, paket servis, kasa, raporlar, yönetim, otomatik yedek ve güncelleme.

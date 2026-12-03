@@ -1,0 +1,27 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Hancı: derle",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["build", "Hanci.slnx", "-v", "q", "-nologo"],
+      "problemMatcher": "$msCompile",
+      "group": { "kind": "build", "isDefault": true }
+    },
+    {
+      "label": "Hancı: derle ve başlat",
+      "type": "process",
+      "command": "${workspaceFolder}\Hanci-Baslat.bat",
+      "problemMatcher": []
+    },
+    {
+      "label": "Hancı: testler",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["test", "Hanci.slnx", "-v", "q", "-nologo"],
+      "problemMatcher": "$msCompile",
+      "group": "test"
+    }
+  ]
+}
