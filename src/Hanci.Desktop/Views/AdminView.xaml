@@ -381,9 +381,9 @@
                             <Button Content="Personeli Kaydet" Command="{Binding SaveUsersCommand}" Style="{StaticResource PrimaryButton}"/>
                             <TextBlock Text="Yeni PIN: 4-6 rakam. Boş bırakılırsa PIN değişmez." Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="8,0,0,0"/>
                         </StackPanel>
-                        <DataGrid ItemsSource="{Binding Users}" Style="{StaticResource EditGrid}">
+                        <DataGrid ItemsSource="{Binding Users}" SelectedItem="{Binding SelectedUser}" Style="{StaticResource EditGrid}">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="Ad Soyad" Binding="{Binding FullName, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
+                                <DataGridTextColumn Header="Ad Soyad" Binding="{Binding FullName, UpdateSourceTrigger=PropertyChanged}" Width="*" MinWidth="160"/>
                                 <DataGridTextColumn Header="Kullanıcı adı" Binding="{Binding Username, UpdateSourceTrigger=PropertyChanged}" Width="140"/>
                                 <DataGridTemplateColumn Header="Rol" Width="150">
                                     <DataGridTemplateColumn.CellTemplate>
@@ -406,8 +406,8 @@
                         </DataGrid>
                     </DockPanel>
                     <DockPanel Grid.Column="1">
+                        <ComboBox DockPanel.Dock="Top" ItemsSource="{Binding Roles}" SelectedItem="{Binding SelectedRole}" DisplayMemberPath="Name" Margin="0,0,0,8"/>
                         <StackPanel DockPanel.Dock="Top" Style="{StaticResource Toolbar}">
-                            <ComboBox ItemsSource="{Binding Roles}" SelectedItem="{Binding SelectedRole}" DisplayMemberPath="Name" Width="170"/>
                             <Button Content="+ Rol" Command="{Binding AddRoleCommand}"/>
                             <Button Content="Rolleri Kaydet" Command="{Binding SaveRolesCommand}" Style="{StaticResource PrimaryButton}"/>
                             <Button Content="Rolü Sil" Command="{Binding DeleteRoleCommand}" Style="{StaticResource DangerButton}"/>
@@ -417,6 +417,7 @@
                                 <StackPanel DockPanel.Dock="Top">
                                     <TextBlock Text="Rol adı" Style="{StaticResource Label}"/>
                                     <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"/>
+                                    <TextBlock Text="{Binding DataContext.RoleUsersText, ElementName=Root}" Style="{StaticResource Muted}" TextWrapping="Wrap" TextTrimming="None" Margin="0,6,0,0"/>
                                     <TextBlock Text="Yetkiler" FontWeight="SemiBold" Margin="0,10,0,4"/>
                                 </StackPanel>
                                 <ScrollViewer VerticalScrollBarVisibility="Auto">

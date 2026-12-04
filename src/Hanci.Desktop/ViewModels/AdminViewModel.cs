@@ -55,6 +55,7 @@ public sealed partial class AdminViewModel(ShellViewModel shell, int initialTab 
     [ObservableProperty] public partial Guid? ProductCategoryFilter { get; set; }
     [ObservableProperty] public partial ModifierGroupRow? SelectedModifierGroup { get; set; }
     [ObservableProperty] public partial RoleRow? SelectedRole { get; set; }
+    [ObservableProperty] public partial UserRow? SelectedUser { get; set; }
     [ObservableProperty] public partial AreaRow? SelectedArea { get; set; }
     [ObservableProperty] public partial string? BackupStatus { get; set; }
     [ObservableProperty] public partial string? BackupCopyStatus { get; set; }
@@ -115,7 +116,9 @@ public sealed partial class AdminViewModel(ShellViewModel shell, int initialTab 
         {
             Fill(Roles, await Api.GetAsync<List<AdminRole>>("/api/admin/roles"), RoleRow.From);
             Fill(Users, await Api.GetAsync<List<AdminUser>>("/api/admin/users"), UserRow.From);
-            SelectedRole ??= Roles.FirstOrDefault();
+            // Yenilemeden sonra eski (listede olmayan) satır değil, aynı rolün yeni satırı gösterilsin
+            SelectedRole = Roles.FirstOrDefault(r => r.Id == SelectedRole?.Id) ?? Roles.FirstOrDefault();
+            OnPropertyChanged(nameof(RoleUsersText));
         }
         RebuildOptions();
     }
@@ -466,6 +469,33 @@ public sealed partial class AdminViewModel(ShellViewModel shell, int initialTab 
     });
 
     // ── Personel ve roller ────────────────────────────────────────
+
+    /// <summary>Personel seçilince sağdaki yetki paneli o kişinin rolünü gösterir (yetkiler kişiye değil role bağlıdır).</summary>
+    partial void OnSelectedUserChanged(UserRow? oldValue, UserRow? newValue)
+    {
+        if (oldValue is not null) oldValue.PropertyChanged -= SelectedUserPropertyChanged;
+        if (newValue is not null) newValue.PropertyChanged += SelectedUserPropertyChanged;
+        ShowRoleOf(newValue);
+    }
+
+    private void SelectedUserPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(UserRow.RoleId)) ShowRoleOf(sender as UserRow);
+    }
+
+    private void ShowRoleOf(UserRow? user)
+    {
+        if (user is not null && Roles.FirstOrDefault(r => r.Id == user.RoleId) is { } role) SelectedRole = role;
+        OnPropertyChanged(nameof(RoleUsersText));
+    }
+
+    partial void OnSelectedRoleChanged(RoleRow? value) => OnPropertyChanged(nameof(RoleUsersText));
+
+    /// <summary>Seçili roldeki personel: yetki değişikliğinin kimleri etkileyeceği görünsün.</summary>
+    public string RoleUsersText => SelectedRole is not { } role ? ""
+        : Users.Where(u => u.RoleId == role.Id).Select(u => u.FullName).ToList() is { Count: > 0 } names
+            ? $"Bu roldeki personel: {string.Join(", ", names)}. Yetki değişikliği hepsine uygulanır."
+            : "Bu rolde personel yok.";
 
     [RelayCommand]
     private void AddUser()
