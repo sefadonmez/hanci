@@ -12,8 +12,9 @@ public sealed class LocalConfig
     public string TerminalName { get; set; } = Environment.MachineName;
     public TerminalTypeDto TerminalType { get; set; } = TerminalTypeDto.Waiter;
 
-    private static readonly string FilePath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Hanci", "client.json");
+    /// <summary>HANCI_CONFIG: geliştirmede ayrı ayar dosyası (kurulu Hancı'nın ayarlarına dokunulmasın).</summary>
+    private static readonly string FilePath = Environment.GetEnvironmentVariable("HANCI_CONFIG") is { Length: > 0 } custom ? custom
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Hanci", "client.json");
 
     public static LocalConfig Load()
     {
