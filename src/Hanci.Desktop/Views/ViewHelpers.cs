@@ -72,7 +72,27 @@ public partial class ReportsView : UserControl { public ReportsView() => Initial
 public partial class KitchenView : UserControl { public KitchenView() => InitializeComponent(); }
 public partial class ReservationsView : UserControl { public ReservationsView() => InitializeComponent(); }
 public partial class CallsView : UserControl { public CallsView() => InitializeComponent(); }
-public partial class AdminView : UserControl { public AdminView() => InitializeComponent(); }
+public partial class StockView : UserControl { public StockView() => InitializeComponent(); }
+public partial class AdminView : UserControl
+{
+    public AdminView()
+    {
+        InitializeComponent();
+        // GitHub anahtarı: PasswordBox bağlanamaz; değeri sadece görünüm modeline iletilir, kayıttan sonra kutu temizlenir
+        DataContextChanged += (_, e) =>
+        {
+            if (e.OldValue is ViewModels.AdminViewModel old) old.QrTokenCleared -= ClearQrToken;
+            if (e.NewValue is ViewModels.AdminViewModel vm) vm.QrTokenCleared += ClearQrToken;
+        };
+    }
+
+    private void ClearQrToken() => QrTokenBox.Clear();
+
+    private void QrTokenBox_PasswordChanged(object sender, System.Windows.RoutedEventArgs e)
+    {
+        if (DataContext is ViewModels.AdminViewModel vm) vm.QrNewToken = QrTokenBox.Password;
+    }
+}
 public partial class UpdateView : UserControl { public UpdateView() => InitializeComponent(); }
 public partial class ProgressPageView : UserControl { public ProgressPageView() => InitializeComponent(); }
 

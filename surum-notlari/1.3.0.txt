@@ -1,0 +1,7 @@
+﻿• Stok ve reçete: Ana Menü > Stok ve Maliyet. Malzemeleri (kg / lt / adet) ve ürün reçetelerini girin; ürün mutfağa gönderilince stok kendiliğinden düşer. Fire yüzdesi, porsiyon çarpanı (yarım / 1,5) ve seçeneklerin etkisi (ekstra peynir, soğansız) hesaba katılır.
+• Mal girişi (ortalama maliyet hesaplanır), zayi / fire kaydı, ara ürün üretimi (sos, harç), stok sayımı ve sayım farkı.
+• Kritik stok uyarısı: ana menüde kırmızı şerit; dokununca sadece azalan malzemeler listelenir.
+• Maliyet ve kâr: her ürünün maliyeti ve kâr yüzdesi, tarih aralığına göre kâr raporu (iptal, ikram ve fire maliyeti ayrı).
+• Menü paketleri: Yönetim > Ürünler'de bir ürüne paket içeriği ekleyin (burger + patates). İçecek seçimi gibi seçenekler bir ürüne bağlanabilir. Her parça kendi mutfak / bar fişine gider; içindekilerden biri tükenmişse paket satılmaz.
+• QR menü: Yönetim > QR Menü. Menünüz internette tek sayfa olarak yayınlanır (ücretsiz GitHub / Cloudflare Pages); müşteri masadaki QR kodu okutup telefonundan görür. Menü değişince 1 dakika içinde kendiliğinden güncellenir. Telefonlar Ana PC'ye bağlanmaz; GitHub anahtarı sadece Ana PC'de şifreli saklanır.
+• Müşteri ekranı: kasaya ikinci monitör bağlayıp Yönetim > Yazıcı ve Cihazlar > Müşteri Ekranı'nı açın. Müşteri ürünleri, toplamı ve para üstünü görür; boştayken logo veya kampanya yazısı gösterilir.

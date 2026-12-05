@@ -140,6 +140,24 @@ class ModifierConfig : IEntityTypeConfiguration<Modifier>
     {
         e.Property(x => x.StockQuantityDelta).AsQuantity();
         e.HasOne(x => x.StockItem).WithMany().HasForeignKey(x => x.StockItemId).OnDelete(DeleteBehavior.SetNull);
+        e.HasOne(x => x.LinkedProduct).WithMany().HasForeignKey(x => x.LinkedProductId).OnDelete(DeleteBehavior.SetNull);
+    }
+}
+
+class ComboComponentConfig : IEntityTypeConfiguration<ComboComponent>
+{
+    public void Configure(EntityTypeBuilder<ComboComponent> e)
+    {
+        e.Property(x => x.Quantity).AsQuantity();
+        e.HasOne<Product>().WithMany(p => p.ComboComponents).HasForeignKey(x => x.ComboProductId).OnDelete(DeleteBehavior.Cascade);
+        e.HasOne(x => x.Product).WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+        e.HasOne(x => x.Portion).WithMany().HasForeignKey(x => x.PortionId).OnDelete(DeleteBehavior.Restrict);
+        e.ToTable(t =>
+        {
+            t.HasCheckConstraint("ck_combo_components_quantity", "quantity > 0");
+            // KURAL: paket kendini içeremez
+            t.HasCheckConstraint("ck_combo_components_not_self", "combo_product_id <> product_id");
+        });
     }
 }
 
@@ -343,8 +361,10 @@ class StockItemConfig : IEntityTypeConfiguration<StockItem>
         e.Property(x => x.AverageUnitCost).AsUnitCost();
         e.Property(x => x.CurrentQuantity).AsQuantity();
         e.Property(x => x.CriticalQuantity).AsQuantity();
+        e.Property(x => x.RecipeYield).AsQuantity().HasDefaultValue(1m);
+        e.Property(x => x.Name).HasMaxLength(100);
         e.Property(x => x.RowVersion).IsRowVersion();
-        e.HasIndex(x => x.Name).IsUnique();
+        e.HasIndex(x => x.Name).IsUnique().HasFilter("deleted_at IS NULL");
         e.HasMany(x => x.RecipeLines).WithOne().HasForeignKey(x => x.SemiFinishedItemId).OnDelete(DeleteBehavior.Cascade);
     }
 }

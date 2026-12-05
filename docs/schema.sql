@@ -837,3 +837,46 @@ VALUES ('20261203230311_Asama12', '10.0.15');
 
 COMMIT;
 
+START TRANSACTION;
+DROP INDEX ix_stock_items_name;
+
+ALTER TABLE stock_items ALTER COLUMN name TYPE character varying(100);
+
+ALTER TABLE stock_items ADD recipe_yield numeric(14,3) NOT NULL DEFAULT 1.0;
+
+ALTER TABLE modifiers ADD linked_product_id uuid;
+
+ALTER TABLE check_items ADD source_item_id uuid;
+
+CREATE TABLE combo_components (
+    id uuid NOT NULL,
+    combo_product_id uuid NOT NULL,
+    product_id uuid NOT NULL,
+    portion_id uuid NOT NULL,
+    quantity numeric(14,3) NOT NULL,
+    sort_order integer NOT NULL,
+    CONSTRAINT pk_combo_components PRIMARY KEY (id),
+    CONSTRAINT ck_combo_components_not_self CHECK (combo_product_id <> product_id),
+    CONSTRAINT ck_combo_components_quantity CHECK (quantity > 0),
+    CONSTRAINT fk_combo_components_product_portions_portion_id FOREIGN KEY (portion_id) REFERENCES product_portions (id) ON DELETE RESTRICT,
+    CONSTRAINT fk_combo_components_products_combo_product_id FOREIGN KEY (combo_product_id) REFERENCES products (id) ON DELETE CASCADE,
+    CONSTRAINT fk_combo_components_products_product_id FOREIGN KEY (product_id) REFERENCES products (id) ON DELETE RESTRICT
+);
+
+CREATE UNIQUE INDEX ix_stock_items_name ON stock_items (name) WHERE deleted_at IS NULL;
+
+CREATE INDEX ix_modifiers_linked_product_id ON modifiers (linked_product_id);
+
+CREATE INDEX ix_combo_components_combo_product_id ON combo_components (combo_product_id);
+
+CREATE INDEX ix_combo_components_portion_id ON combo_components (portion_id);
+
+CREATE INDEX ix_combo_components_product_id ON combo_components (product_id);
+
+ALTER TABLE modifiers ADD CONSTRAINT fk_modifiers_products_linked_product_id FOREIGN KEY (linked_product_id) REFERENCES products (id) ON DELETE SET NULL;
+
+INSERT INTO __ef_migrations (migration_id, product_version)
+VALUES ('20261205210052_Asama13', '10.0.15');
+
+COMMIT;
+

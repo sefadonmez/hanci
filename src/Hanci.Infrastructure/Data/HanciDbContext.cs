@@ -47,6 +47,7 @@ public class HanciDbContext(DbContextOptions<HanciDbContext> options) : DbContex
 
     // Stok ve reçete
     public DbSet<StockItem> StockItems => Set<StockItem>();
+    public DbSet<ComboComponent> ComboComponents => Set<ComboComponent>();
     public DbSet<RecipeLine> RecipeLines => Set<RecipeLine>();
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
 

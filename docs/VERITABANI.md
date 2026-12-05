@@ -51,7 +51,8 @@ Tablo şemasının tam SQL hâli: [schema.sql](schema.sql) (migration'dan otomat
 | `products` | Ürün, KDV, resim, **tükendi** işareti, hazırlama yeri istisnası |
 | `product_portions` | Porsiyonlar (Normal / Yarım / 1,5). **Reçete çarpanı** ile stok etkisi |
 | `price_lists` / `product_prices` | Fiyat listeleri (Salon, Paket, Happy Hour) × porsiyon fiyatı |
-| `modifier_groups` / `modifiers` | Seçenekler: "Ekstralar", "Çıkarılacaklar". Fiyat farkı ve stok etkisi |
+| `modifier_groups` / `modifiers` | Seçenekler: "Ekstralar", "Çıkarılacaklar". Fiyat farkı ve stok etkisi. `linked_product_id`: menü paketinde seçilen ürün (içecek seçimi): o ürünün reçetesi düşer, fişi o ürünün hazırlama yerine gider |
+| `combo_components` | **Menü paketi** içeriği *(v1.3)*: paket ürün → içindeki ürün, porsiyon, adet. Paket satılınca her içerik kendi hazırlama yerine fiş olarak açılır ve kendi reçetesi düşer. Paket içine paket konmaz |
 | `product_modifier_groups` | Hangi ürün hangi seçenek grubunu kullanır |
 
 ### 4. Yazdırma ve sipariş yönlendirme
@@ -82,15 +83,20 @@ Tablo şemasının tam SQL hâli: [schema.sql](schema.sql) (migration'dan otomat
 ### 7. Stok, reçete, maliyet *(tablolar v1.0'da, ekranlar v1.3'te)*
 | Tablo | Açıklama |
 |---|---|
-| `stock_items` | Hammadde ve **ara ürün** (sos, harç). Gram/ml/adet. **Ağırlıklı ortalama maliyet** |
-| `recipe_lines` | Reçete: miktar + **fire %** |
-| `stock_movements` | Her hareket: alış, satış, zayi, üretim, sayım farkı |
+| `stock_items` | Hammadde ve **ara ürün** (sos, harç). Gram/ml/adet (ekranda kg/lt). **Ağırlıklı ortalama maliyet**. Ara ürünün `recipe_yield` alanı: tarifin kaç birim verdiği |
+| `recipe_lines` | Reçete: miktar + **fire %** (net 180 gr, fire %10 → 200 gr düşer). Ürünün veya ara ürünün tarifi |
+| `stock_movements` | Her hareket: alış, satış, zayi, üretim, sayım farkı. Satış hareketinin `reference_id`'si adisyon kalemidir (kâr raporu buradan) |
+
+- **Bakiye = hareketlerin toplamı.** `stock_items.current_quantity` kullanılmaz; satışta stok satırı güncellenmediği için aynı anda sipariş gönderen garsonlar birbirini beklemez.
+- Stok, ürün **mutfağa gönderilince** düşer. Gönderildikten sonra iptal edilen ürün stoğa geri dönmez (yapılmış sayılır); kâr raporunda "iptal maliyeti" olarak ayrıca görünür.
+- Ortalama maliyet sadece alış ve ara ürün üretiminde değişir.
+- `check_items.source_item_id` *(v1.3)*: kalem bölünüp başka adisyona aktarılırsa ilk kalemin kimliği. Satış maliyeti bu "aile" üzerinden adede göre paylaştırılır.
 
 ### 8. Sistem
 | Tablo | Açıklama |
 |---|---|
 | `audit_logs` | **İşlem kaydı**: kim, ne zaman, hangi cihazdan, ne yaptı (detay JSON) |
-| `settings` | Restoran adı, servis ücreti %, kuver, fiş başlığı, yedek klasörü… |
+| `settings` | Restoran adı, servis ücreti %, kuver, fiş başlığı, yedek klasörü… `QrMenu.*` anahtarları QR menü ayarlarıdır *(v1.3)*; GitHub erişim anahtarı Windows DPAPI ile şifreli saklanır ve hiçbir ekrana geri gönderilmez |
 
 ### 9. Müşteri hesabı, arama, rezervasyon, mesai *(v1.2)*
 | Tablo | Açıklama |
@@ -130,6 +136,7 @@ erDiagram
     cash_sessions ||--o{ payments : ""
     business_days ||--o{ cash_sessions : ""
     products ||--o{ recipe_lines : "reçete"
+    products ||--o{ combo_components : "paket içeriği"
     stock_items ||--o{ recipe_lines : "malzeme"
     stock_items ||--o{ stock_movements : ""
 ```

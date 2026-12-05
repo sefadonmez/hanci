@@ -8,7 +8,7 @@ namespace Hanci.Server.Services;
 [Authorize]
 public sealed class PosHub : Hub;
 
-public sealed class Notifier(IHubContext<PosHub> hub, ILogger<Notifier> logger)
+public sealed class Notifier(IHubContext<PosHub> hub, QrMenuService qrMenu, ILogger<Notifier> logger)
 {
     private async Task Send(string method, params object[] args)
     {
@@ -30,7 +30,11 @@ public sealed class Notifier(IHubContext<PosHub> hub, ILogger<Notifier> logger)
     }
 
     public Task TablesChangedAsync() => Send(HubEvents.TablesChanged);
-    public Task MenuChangedAsync() => Send(HubEvents.MenuChanged);
+    public Task MenuChangedAsync()
+    {
+        qrMenu.MenuChanged(); // QR menü (açıksa) 1 dakika sonra yeniden yayınlanır
+        return Send(HubEvents.MenuChanged);
+    }
     public Task DayChangedAsync() => Send(HubEvents.DayChanged);
     public Task PrintFailedAsync(string message) => Send(HubEvents.PrintFailed, message);
     public Task ServerUpdatingAsync(string version) => Send(HubEvents.ServerUpdating, version);
@@ -38,4 +42,5 @@ public sealed class Notifier(IHubContext<PosHub> hub, ILogger<Notifier> logger)
     public Task OrderReadyAsync(OrderReadyDto ready) => Send(HubEvents.OrderReady, ready);
     public Task IncomingCallAsync(IncomingCallDto call) => Send(HubEvents.IncomingCall, call);
     public Task ReservationsChangedAsync() => Send(HubEvents.ReservationsChanged);
+    public Task StockChangedAsync() => Send(HubEvents.StockChanged);
 }

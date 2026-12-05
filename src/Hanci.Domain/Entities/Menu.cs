@@ -38,6 +38,23 @@ public class Product : Entity, IDeactivatable
     public List<ProductPortion> Portions { get; set; } = [];
     public List<ProductModifierGroup> ModifierGroups { get; set; } = [];
     public List<RecipeLine> RecipeLines { get; set; } = [];
+    /// <summary>Menü paketi (kombo) ise içindeki sabit ürünler. Boşsa normal üründür.</summary>
+    public List<ComboComponent> ComboComponents { get; set; } = [];
+}
+
+/// <summary>
+/// Menü paketinin sabit içeriği: "Burger Menü" = 1 Burger + 1 Patates. Seçmeli kısım (içecek) seçenek grubuyla yapılır:
+/// seçenek bir ürüne bağlanır (Modifier.LinkedProductId). Fişte her içerik kendi hazırlama yerine gider, stoktan kendi reçetesi düşer.
+/// </summary>
+public class ComboComponent : Entity
+{
+    public Guid ComboProductId { get; set; }
+    public Guid ProductId { get; set; }
+    public Product? Product { get; set; }
+    public Guid PortionId { get; set; }
+    public ProductPortion? Portion { get; set; }
+    public decimal Quantity { get; set; } = 1;
+    public int SortOrder { get; set; }
 }
 
 /// <summary>
@@ -107,6 +124,10 @@ public class Modifier : Entity, IDeactivatable
     public Guid? StockItemId { get; set; }
     public StockItem? StockItem { get; set; }
     public decimal StockQuantityDelta { get; set; }
+
+    /// <summary>Menü paketi seçimi: "Kola" seçeneği Kola ürününe bağlanır → bara gider, stoktan Kola'nın reçetesi düşer.</summary>
+    public Guid? LinkedProductId { get; set; }
+    public Product? LinkedProduct { get; set; }
 
     public bool IsActive { get; set; } = true;
 

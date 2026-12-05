@@ -107,3 +107,14 @@ public sealed class InvertBoolConverter : IValueConverter
     public object Convert(object? value, Type t, object? p, CultureInfo c) => value is not true;
     public object ConvertBack(object? value, Type t, object? p, CultureInfo c) => value is not true;
 }
+
+/// <summary>
+/// DataGrid sütunları görsel ağaçta olmadığı için sayfanın DataContext'ine bağlanamaz.
+/// Kaynaklara konan bu nesne DataContext'i taşır: Visibility="{Binding Data.X, Source={StaticResource Proxy}}".
+/// </summary>
+public sealed class BindingProxy : Freezable
+{
+    public static readonly DependencyProperty DataProperty = DependencyProperty.Register(nameof(Data), typeof(object), typeof(BindingProxy));
+    public object? Data { get => GetValue(DataProperty); set => SetValue(DataProperty, value); }
+    protected override Freezable CreateInstanceCore() => new BindingProxy();
+}

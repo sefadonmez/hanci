@@ -1,4 +1,4 @@
-using Hanci.Contracts;
+﻿using Hanci.Contracts;
 using Hanci.Domain;
 using Hanci.Domain.Entities;
 using Hanci.Domain.Rules;
@@ -25,6 +25,7 @@ public sealed class CheckService(
     Notifier notifier,
     CustomerAccountService accounts,
     ReceiptPrinter receipts,
+    StockService stock,
     ILogger<CheckService> logger)
 {
     private const decimal Tolerance = 0.005m;
@@ -80,6 +81,7 @@ public sealed class CheckService(
         await db.SaveChangesAsync(ct);
         await notifier.CheckChangedAsync(check.Id, tablesChanged);
         if (kitchen) await notifier.KitchenChangedAsync();
+        await stock.NotifyIfChangedAsync();
         return check.ToDto(await PaidQuantitiesAsync(check.Id, ct));
     }
 
@@ -153,12 +155,25 @@ public sealed class CheckService(
         var defaultPriceListId = await db.PriceLists.Where(p => p.IsDefault).Select(p => p.Id).FirstOrDefaultAsync(ct);
         var schedules = await FloorMenuService.SchedulesAsync(db, ct);
         var now = DateTime.Now;
+        // Menü paketinin içindeki ürün veya seçilen paket içeceği tükendiyse satılamaz
+        var soldOutParts = (await db.ComboComponents.AsNoTracking()
+                .Where(c => productIds.Contains(c.ComboProductId) && (c.Product!.IsSoldOut || !c.Product.IsActive || c.Product.DeletedAt != null))
+                .Select(c => new { c.ComboProductId, c.Product!.Name }).ToListAsync(ct))
+            .GroupBy(c => c.ComboProductId).ToDictionary(g => g.Key, g => g.First().Name);
+        var requestedModifiers = request.Items.SelectMany(i => i.ModifierIds).Distinct().ToList();
+        var soldOutLinked = requestedModifiers.Count == 0 ? [] : await db.Modifiers.AsNoTracking()
+            .Where(m => requestedModifiers.Contains(m.Id) && m.LinkedProductId != null
+                        && (m.LinkedProduct!.IsSoldOut || !m.LinkedProduct.IsActive || m.LinkedProduct.DeletedAt != null))
+            .ToDictionaryAsync(m => m.Id, m => m.Name, ct);
 
         foreach (var ni in request.Items)
         {
             if (ni.Quantity <= 0 || ni.Quantity > 999) throw new BusinessException("Miktar 0 ile 999 arasında olmalı.");
             if (!products.TryGetValue(ni.ProductId, out var product) || !product.IsActive) throw new NotFoundException("Ürün");
             if (product.IsSoldOut) throw new BusinessException($"{product.Name} tükendi.");
+            if (soldOutParts.TryGetValue(product.Id, out var part)) throw new BusinessException($"{product.Name}: içindeki {part} tükendi.");
+            if (ni.ModifierIds.FirstOrDefault(soldOutLinked.ContainsKey) is var lm && lm != Guid.Empty)
+                throw new BusinessException($"{product.Name}: {soldOutLinked[lm]} tükendi, başka seçim yapın.");
 
             var portion = product.Portions.FirstOrDefault(p => p.Id == ni.PortionId && p.IsActive)
                 ?? throw new BusinessException($"{product.Name} için porsiyon bulunamadı.");
@@ -187,7 +202,7 @@ public sealed class CheckService(
             db.CheckItems.Add(item);
         }
 
-        if (request.SendNow) SendPending(check);
+        if (request.SendNow) await SendPendingAsync(check, ct);
         return await CommitAsync(check, ct);
     }
 
@@ -258,20 +273,24 @@ public sealed class CheckService(
         using var _ = await locks.AcquireAsync(checkId, ct);
         var check = await LoadAsync(checkId, ct);
         EnsureOpen(check);
-        SendPending(check);
+        await SendPendingAsync(check, ct);
         return await CommitAsync(check, ct);
     }
 
-    /// <summary>Bekleyen kalemleri hazırlama yerine göre gruplar ve her yer için bir fiş oluşturur.</summary>
-    private void SendPending(Check check)
+    /// <summary>
+    /// Bekleyen kalemleri hazırlama yerine göre gruplar ve her yer için bir fiş oluşturur; reçetelere göre stoktan düşer.
+    /// </summary>
+    private async Task SendPendingAsync(Check check, CancellationToken ct)
     {
         var pending = check.Items.Where(i => i.Status == CheckItemStatus.Pending).ToList();
         if (pending.Count == 0) return;
 
-        var now = DateTimeOffset.UtcNow;
-        foreach (var group in pending.Where(i => i.PreparationStationId != null).GroupBy(i => i.PreparationStationId!.Value))
-            CreateTicket(check, group.Key, TicketType.New, group.Select(i => (i, i.Quantity)));
+        var routes = await TicketRoutesAsync(pending.Select(i => (i, i.Quantity)).ToList(), ct);
+        foreach (var group in routes.GroupBy(r => r.StationId))
+            CreateTicket(check, group.Key, TicketType.New, group);
+        await stock.ConsumeForSaleAsync(pending, ct);
 
+        var now = DateTimeOffset.UtcNow;
         foreach (var item in pending)
         {
             item.Status = CheckItemStatus.Sent;
@@ -280,7 +299,62 @@ public sealed class CheckService(
         printQueue.Signal();
     }
 
-    private void CreateTicket(Check check, Guid stationId, TicketType type, IEnumerable<(CheckItem Item, decimal Quantity)> lines)
+    /// <summary>Fiş satırı: hangi hazırlama yerine, hangi kalem için, kaç adet, ne yazılacak.</summary>
+    private sealed record TicketRoute(Guid StationId, CheckItem Item, decimal Quantity, string Text);
+
+    /// <summary>
+    /// Kalemlerin fiş satırları. Normal ürün kendi hazırlama yerine gider. Menü paketi içeriğine açılır
+    /// (burger mutfağa, patates fritöze); ürüne bağlı seçenekler (paket içeceği) o ürünün yerine gider.
+    /// </summary>
+    private async Task<List<TicketRoute>> TicketRoutesAsync(IReadOnlyList<(CheckItem Item, decimal Quantity)> lines, CancellationToken ct)
+    {
+        var productIds = lines.Select(l => l.Item.ProductId).Distinct().ToList();
+        var modifierIds = lines.SelectMany(l => l.Item.Modifiers.Select(m => m.ModifierId)).Distinct().ToList();
+        var components = (await db.ComboComponents.AsNoTracking().Where(c => productIds.Contains(c.ComboProductId))
+                .Include(c => c.Product).Include(c => c.Portion).OrderBy(c => c.SortOrder).ToListAsync(ct))
+            .GroupBy(c => c.ComboProductId).ToDictionary(g => g.Key, g => g.ToList());
+        var linked = modifierIds.Count == 0 ? [] : await db.Modifiers.AsNoTracking()
+            .Where(m => modifierIds.Contains(m.Id) && m.LinkedProductId != null).Include(m => m.LinkedProduct)
+            .ToDictionaryAsync(m => m.Id, ct);
+        var categories = components.Count > 0 || linked.Count > 0
+            ? await db.Categories.AsNoTracking().ToDictionaryAsync(c => c.Id, ct) : [];
+
+        var routes = new List<TicketRoute>();
+        foreach (var (item, qty) in lines)
+        {
+            var extras = item.Modifiers.Where(m => !linked.ContainsKey(m.ModifierId)).ToList();
+            var note = item.Note is { } n ? $"\n  NOT: {n}" : "";
+            if (components.TryGetValue(item.ProductId, out var parts))
+            {
+                var first = true;
+                foreach (var part in parts)
+                {
+                    if (part.Product is null || StationRouter.Resolve(part.Product, categories) is not { } st) continue;
+                    var text = part.Product.Name + (part.Portion is { Name: var pn } && pn != "Normal" ? $" ({pn})" : "") + $"  [{item.ProductName}]";
+                    // Paketin seçenekleri (acılı, soğansız...) ilk içeriğin altında yazılır
+                    if (first) foreach (var m in extras) text += $"\n  + {m.Name}";
+                    routes.Add(new(st, item, qty * part.Quantity, text + note));
+                    first = false;
+                }
+            }
+            else if (item.PreparationStationId is { } station)
+            {
+                var text = item.DisplayName();
+                foreach (var m in extras) text += $"\n  + {m.Name}";
+                routes.Add(new(station, item, qty, text + note));
+            }
+
+            foreach (var m in item.Modifiers)
+            {
+                if (!linked.TryGetValue(m.ModifierId, out var lm) || lm.LinkedProduct is null) continue;
+                if (StationRouter.Resolve(lm.LinkedProduct, categories) is not { } st) continue;
+                routes.Add(new(st, item, qty, $"{lm.LinkedProduct.Name}  [{item.ProductName}]" + note));
+            }
+        }
+        return routes;
+    }
+
+    private void CreateTicket(Check check, Guid stationId, TicketType type, IEnumerable<TicketRoute> lines)
     {
         var ticket = new KitchenTicket
         {
@@ -290,13 +364,8 @@ public sealed class CheckService(
             CreatedById = user.Id,
             PrintStatus = PrintStatus.Queued,
         };
-        foreach (var (item, qty) in lines)
-        {
-            var text = item.DisplayName();
-            foreach (var m in item.Modifiers) text += $"\n  + {m.Name}";
-            if (item.Note is { } note) text += $"\n  NOT: {note}";
-            ticket.Lines.Add(new KitchenTicketLine { TicketId = ticket.Id, CheckItemId = item.Id, Quantity = qty, Text = text });
-        }
+        foreach (var line in lines)
+            ticket.Lines.Add(new KitchenTicketLine { TicketId = ticket.Id, CheckItemId = line.Item.Id, Quantity = line.Quantity, Text = line.Text });
         db.KitchenTickets.Add(ticket);
     }
 
@@ -352,9 +421,9 @@ public sealed class CheckService(
                 new { item.ProductName, item.PortionName, Quantity = qty, request.Reason, ApprovedBy = approverId });
         }
 
-        // Mutfağa/bara İPTAL fişi (sadece gönderilmiş kalemler için)
-        foreach (var group in cancelled.Where(c => c.Item.PreparationStationId != null && c.Item.SentAt != null)
-                     .GroupBy(c => c.Item.PreparationStationId!.Value))
+        // Mutfağa/bara İPTAL fişi (sadece gönderilmiş kalemler için; menü paketi içeriğine açılır)
+        var cancelRoutes = await TicketRoutesAsync(cancelled.Where(c => c.Item.SentAt != null).ToList(), ct);
+        foreach (var group in cancelRoutes.GroupBy(r => r.StationId))
             CreateTicket(check, group.Key, TicketType.Cancel, group);
         printQueue.Signal();
 
@@ -435,6 +504,7 @@ public sealed class CheckService(
             CreatedAt = item.CreatedAt,
             SentAt = item.SentAt,
             TransferredFromCheckId = item.TransferredFromCheckId,
+            SourceItemId = item.SourceItemId ?? item.Id,
         };
         foreach (var m in item.Modifiers)
             part.Modifiers.Add(new CheckItemModifier { CheckItemId = part.Id, ModifierId = m.ModifierId, Name = m.Name, PriceDelta = m.PriceDelta });

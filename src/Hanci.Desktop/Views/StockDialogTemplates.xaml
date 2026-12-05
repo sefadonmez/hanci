@@ -1,0 +1,98 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:vm="clr-namespace:Hanci.Desktop.ViewModels">
+
+    <!-- ═══ Alış / fire / üretim ═══ -->
+    <DataTemplate DataType="{x:Type vm:StockEntryDialogViewModel}">
+        <DockPanel x:Name="Root" Width="820" MaxHeight="660">
+            <StackPanel DockPanel.Dock="Top">
+                <TextBlock Text="{Binding Hint}" TextWrapping="Wrap" TextTrimming="None" Margin="0,0,0,8"/>
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Bottom">
+                <Button Content="+ Satır" Command="{Binding AddLineCommand}" HorizontalAlignment="Left"/>
+                <TextBlock Text="{Binding NoteLabel}" Style="{StaticResource Muted}" Margin="0,8,0,2"/>
+                <TextBox Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}" MaxLength="400"/>
+                <TextBlock Text="{Binding Error}" Foreground="{StaticResource DangerBrush}" FontWeight="SemiBold" Margin="0,6,0,0" TextWrapping="Wrap"
+                           Visibility="{Binding Error, Converter={StaticResource HasValueToVis}}"/>
+                <UniformGrid Columns="2" Margin="0,10,0,0">
+                    <Button Content="Vazgeç" Command="{Binding CancelCommand}"/>
+                    <Button Content="Kaydet" Command="{Binding SaveCommand}" Style="{StaticResource PrimaryButton}"/>
+                </UniformGrid>
+            </StackPanel>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="380">
+                <ItemsControl ItemsSource="{Binding Lines}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="110"/>
+                                    <ColumnDefinition Width="50"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="60"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <ComboBox ItemsSource="{Binding DataContext.ItemOptions, ElementName=Root}" DisplayMemberPath="Text" SelectedValuePath="Value"
+                                              SelectedValue="{Binding StockItemId}"/>
+                                    <TextBlock Text="{Binding StockText}" Style="{StaticResource Muted}" FontSize="12"/>
+                                </StackPanel>
+                                <TextBox Grid.Column="1" Text="{Binding QuantityText, UpdateSourceTrigger=PropertyChanged}" Margin="8,0,0,0" FontSize="17" ToolTip="Miktar" VerticalAlignment="Top"/>
+                                <TextBlock Grid.Column="2" Text="{Binding UnitText}" VerticalAlignment="Top" Margin="6,10,0,0"/>
+                                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Top"
+                                            Visibility="{Binding DataContext.IsPurchase, ElementName=Root, Converter={StaticResource BoolToVis}}">
+                                    <TextBox Text="{Binding TotalText, UpdateSourceTrigger=PropertyChanged}" Width="130" FontSize="17" ToolTip="Tutar (KDV hariç)"/>
+                                    <TextBlock Text="₺" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                                </StackPanel>
+                                <Button Grid.Column="4" Content="✕" Foreground="{StaticResource DangerBrush}" MinWidth="0" Padding="8,0" Margin="6,0,0,0" VerticalAlignment="Top"
+                                        Command="{Binding DataContext.RemoveLineCommand, ElementName=Root}" CommandParameter="{Binding}" ToolTip="Satırı sil"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </DockPanel>
+    </DataTemplate>
+
+    <!-- ═══ Sayım ═══ -->
+    <DataTemplate DataType="{x:Type vm:StockCountDialogViewModel}">
+        <DockPanel Width="820" MaxHeight="680">
+            <StackPanel DockPanel.Dock="Top">
+                <TextBlock TextWrapping="Wrap" TextTrimming="None" Margin="0,0,0,8"
+                           Text="Depoda / dolapta saydığınız miktarı yazın (kg / lt / adet). Boş bıraktığınız kalem değişmez. Fark &quot;sayım farkı&quot; olarak işlenir ve kâr raporunda görünür."/>
+                <TextBox Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}" ToolTip="Kalem ara" Margin="0,0,0,6"/>
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Bottom">
+                <TextBlock Text="Not" Style="{StaticResource Muted}" Margin="0,8,0,2"/>
+                <TextBox Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}" MaxLength="400"/>
+                <TextBlock Text="{Binding Error}" Foreground="{StaticResource DangerBrush}" FontWeight="SemiBold" Margin="0,6,0,0" TextWrapping="Wrap"
+                           Visibility="{Binding Error, Converter={StaticResource HasValueToVis}}"/>
+                <UniformGrid Columns="2" Margin="0,10,0,0">
+                    <Button Content="Vazgeç" Command="{Binding CancelCommand}"/>
+                    <Button Content="Sayımı Kaydet" Command="{Binding SaveCommand}" Style="{StaticResource PrimaryButton}"/>
+                </UniformGrid>
+            </StackPanel>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="420">
+                <ItemsControl ItemsSource="{Binding FilteredRows}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="140"/>
+                                    <ColumnDefinition Width="110"/>
+                                    <ColumnDefinition Width="44"/>
+                                    <ColumnDefinition Width="200"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding Name}" FontSize="16" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Grid.Column="1" Text="{Binding SystemText, StringFormat='sistem: {0}'}" Style="{StaticResource Muted}" VerticalAlignment="Center"/>
+                                <TextBox Grid.Column="2" Text="{Binding CountedText, UpdateSourceTrigger=PropertyChanged}" FontSize="16"/>
+                                <TextBlock Grid.Column="3" Text="{Binding UnitText}" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                                <TextBlock Grid.Column="4" Text="{Binding DiffText}" VerticalAlignment="Center" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </DockPanel>
+    </DataTemplate>
+</ResourceDictionary>

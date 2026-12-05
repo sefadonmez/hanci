@@ -41,6 +41,7 @@ public static class HubEvents
     public const string KitchenChanged = "KitchenChanged";   // mutfak ekranı fişleri değişti
     public const string OrderReady = "OrderReady";           // (OrderReadyDto): mutfak "hazır" dedi
     public const string ReservationsChanged = "ReservationsChanged";
+    public const string StockChanged = "StockChanged";       // stok hareketi oldu (kritik stok sayısı yenilensin)
 }
 
 // ── Bağlantı ve giriş ─────────────────────────────────────────────
@@ -179,12 +180,19 @@ public sealed record AdminCategory(Guid Id, Guid? ParentId, string Name, string?
 public sealed record AdminProduct(
     Guid Id, Guid CategoryId, string Name, string? Description, string? ImagePath, Guid? PreparationStationId,
     decimal VatRate, bool IsSoldOut, int SortOrder, bool IsActive,
-    IReadOnlyList<AdminPortion> Portions, IReadOnlyList<Guid> ModifierGroupIds);
+    IReadOnlyList<AdminPortion> Portions, IReadOnlyList<Guid> ModifierGroupIds,
+    IReadOnlyList<AdminComboComponent>? ComboComponents = null);
+
+/// <summary>Menü paketi içeriği (null gönderilirse içerik değişmez).</summary>
+public sealed record AdminComboComponent(Guid ProductId, Guid PortionId, decimal Quantity);
 
 public sealed record AdminPortion(Guid Id, string Name, decimal RecipeMultiplier, int SortOrder, IReadOnlyDictionary<Guid, decimal> Prices);
 
 public sealed record AdminModifierGroup(Guid Id, string Name, int MinSelect, int MaxSelect, bool IsActive, IReadOnlyList<AdminModifier> Modifiers);
-public sealed record AdminModifier(Guid Id, string Name, decimal PriceDelta, int SortOrder, bool IsActive);
+/// <summary>LinkedProductId: menü paketi seçimi (bu seçenek o ürün olarak hazırlanır, stoktan onun reçetesi düşer).
+/// StockItemId / StockQuantityDelta: ekstra malzeme (+30 gr peynir) veya çıkarılan (-20 gr soğan).</summary>
+public sealed record AdminModifier(Guid Id, string Name, decimal PriceDelta, int SortOrder, bool IsActive,
+    Guid? LinkedProductId = null, Guid? StockItemId = null, decimal StockQuantityDelta = 0);
 
 public sealed record AdminArea(Guid Id, string Name, int SortOrder, Guid? PriceListId, bool IsActive);
 public sealed record AdminTable(Guid Id, Guid AreaId, string Name, int Capacity, double PosX, double PosY, double Width, double Height, TableShapeDto Shape, bool IsActive);

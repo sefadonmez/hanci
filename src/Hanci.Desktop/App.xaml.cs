@@ -26,6 +26,8 @@ public partial class App : Application
         var window = new MainWindow { DataContext = shell };
         MainWindow = window;
         window.Show();
+        // Müşteri ekranı (bu bilgisayarda açıksa); ekran takılı değilse sessizce geçilir, ayardan tekrar denenebilir
+        Views.CustomerDisplayHost.Apply(shell, window);
         await shell.NavigateAsync(new ConnectViewModel(shell));
     }
 

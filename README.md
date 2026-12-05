@@ -13,6 +13,10 @@ Windows masaüstü (WPF) · .NET 10 · PostgreSQL
 - Paket servis ve gel-al, **Caller ID** (arayan müşteri ve son siparişleri ekrana gelir)
 - **Veresiye** (cari hesap, limit, tahsilat) ve **sadakat puanı**
 - Happy hour (saatli fiyat listesi), toplu fiyat güncelleme, Excel'den menü alma
+- **Menü paketleri** (burger + patates + içecek seçimi), her parça kendi mutfak / bar fişine gider
+- **Stok ve reçete**: satışta otomatik düşme, fire %, ara ürün üretimi, sayım, kritik stok uyarısı, **maliyet ve kâr raporu**
+- **QR menü**: menü internette tek sayfa olarak yayınlanır (ücretsiz GitHub / Cloudflare Pages), menü değişince kendiliğinden güncellenir
+- **Müşteri ekranı**: kasadaki ikinci monitörde adisyon, toplam ve para üstü; boştayken logo / kampanya
 - Yönetici onaylı iptal ve ikram, tüm işlemlerin kaydı
 - Kasa açılış/kapanış, gider defteri, para çekmecesi, gün sonu raporu
 - Personel mesaisi, personel / yoğunluk raporları
@@ -88,6 +92,23 @@ Telefon çalınca Hancı ekranında arayan müşteri, adresi ve son siparişleri
 3. Cihaz yoksa veya denemek için: **Aramalar > Elle Arama Gir**.
 
 Aynı numara 20 saniye içinde tekrar bildirilirse yeni kayıt açılmaz.
+
+## QR menü
+
+Müşteri masadaki QR kodu okutunca menü telefonunda açılır (Wi-Fi veya mobil veri). Telefonlar Ana PC'ye hiç bağlanmaz:
+Hancı sadece menü sayfasını (ürün adı, açıklama, fiyat, tükendi bilgisi) sizin GitHub deponuza yazar, sayfayı GitHub Pages veya Cloudflare Pages yayınlar.
+
+1. GitHub'da ücretsiz hesap ve boş bir depo açın; depoda **Pages**'i açın (veya Cloudflare Pages'i depoya bağlayın).
+2. Sadece o depoya **Contents: Read and write** izni olan bir *fine-grained* anahtar oluşturun.
+3. Yönetim > **QR Menü**'ye depo bilgilerini, menü adresini ve anahtarı girip **Şimdi Yayınla**'ya basın. QR kodu oradan yazdırın.
+
+Anahtar sadece Ana PC'de Windows şifrelemesiyle (DPAPI) saklanır, hiçbir ekrana geri gelmez ve depoya / yedeğe açık hâlde yazılmaz.
+GitHub kullanmak istemezseniz **Sayfayı Dosyaya Kaydet** ile sayfayı alıp istediğiniz yere yükleyebilirsiniz.
+
+## Müşteri ekranı
+
+Kasaya ikinci bir monitör bağlayın (Windows'ta "Ekranları genişlet"), Yönetim > Yazıcı ve Cihazlar > **Müşteri Ekranı**'nı açın.
+Adisyon veya ödeme ekranı açıkken müşteri ürünleri, toplamı ve para üstünü görür; boştayken restoran adı / logo ve kampanya yazısı gösterilir. Ayar o bilgisayara özeldir.
 
 ## Mutfak ekranı
 

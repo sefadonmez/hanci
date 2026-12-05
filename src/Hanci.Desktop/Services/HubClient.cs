@@ -23,6 +23,7 @@ public sealed class HubClient
     /// <summary>Mutfak "hazır" dedi.</summary>
     public event Action<OrderReadyDto>? OrderReady;
     public event Action? ReservationsChanged;
+    public event Action? StockChanged;
 
     public bool IsConnected => _connection?.State == HubConnectionState.Connected;
 
@@ -44,6 +45,7 @@ public sealed class HubClient
         _connection.On(HubEvents.KitchenChanged, () => KitchenChanged?.Invoke());
         _connection.On<OrderReadyDto>(HubEvents.OrderReady, r => OrderReady?.Invoke(r));
         _connection.On(HubEvents.ReservationsChanged, () => ReservationsChanged?.Invoke());
+        _connection.On(HubEvents.StockChanged, () => StockChanged?.Invoke());
         _connection.Reconnecting += _ => { ConnectionChanged?.Invoke(false); return Task.CompletedTask; };
         _connection.Reconnected += _ =>
         {

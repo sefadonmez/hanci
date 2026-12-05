@@ -99,6 +99,12 @@ public class CheckItem : Entity
     /// <summary>Masa taşıma/aktarma ile geldiyse kaynak adisyon.</summary>
     public Guid? TransferredFromCheckId { get; set; }
 
+    /// <summary>
+    /// Kısmi iptal / ikram / aktarma ile bir kalemden ayrıldıysa ilk kalem. Stok hareketleri ilk kaleme bağlıdır;
+    /// maliyet raporu aileyi (ilk kalem + ayrılanlar) birlikte hesaplar.
+    /// </summary>
+    public Guid? SourceItemId { get; set; }
+
     public List<CheckItemModifier> Modifiers { get; set; } = [];
 }
 

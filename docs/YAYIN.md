@@ -26,6 +26,10 @@ Bu rehber, Hancı'nın yeni bir sürümünü hazırlayıp restoranlara ulaştır
    - `Hanci-Kurulum-1.1.0.exe`: hem ilk kurulum hem güncelleme için tek dosya
    - `surum.json`: sürüm bilgisi (sürüm, notlar, kurulum dosyasının özeti)
    - `surum.json.sig`: `surum.json`'un imzası
+   Paketleme iki kez **sır taraması** yapar (`Hanci-SirTarama.ps1`): derlemeden önce depodaki dosyalarda, kurulum dosyasından önce pakete girecek dosyalarda.
+   Özel anahtar, geliştirme veritabanı şifresi, kişisel e-posta, GitHub / Telegram anahtarı gibi bir şey bulursa paketleme durur ve sadece dosya adını yazar (sırrın kendisini göstermez).
+   Kendi gizli kelimelerinizi `%USERPROFILE%\.hanci\gizli-kelimeler.txt` dosyasına (her satıra bir tane) ekleyebilirsiniz. Commit'ten önce elle de çalıştırılabilir:
+   `powershell -ExecutionPolicy Bypass -File Hanci-SirTarama.ps1`
 4. Bu üç dosyayı GitHub'da yeni bir **Release**'e ekleyin (etiket: `v1.1.0`).
 
 ## Restoranlar güncellemeyi nereden alır?

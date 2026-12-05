@@ -254,6 +254,11 @@ public sealed partial class ModifierRow : EditableRow
     [ObservableProperty] public partial decimal PriceDelta { get; set; }
     [ObservableProperty] public partial int SortOrder { get; set; }
     [ObservableProperty] public partial bool IsActive { get; set; } = true;
+    /// <summary>Menü paketi seçimi: bu seçenek bu ürün olarak hazırlanır (kendi yerine gider, kendi reçetesi düşer).</summary>
+    [ObservableProperty] public partial Guid? LinkedProductId { get; set; }
+    /// <summary>Ekstra / çıkarılan malzeme: stok kalemi ve temel birimde miktar (+30 gr, -20 gr).</summary>
+    [ObservableProperty] public partial Guid? StockItemId { get; set; }
+    [ObservableProperty] public partial decimal StockQuantityDelta { get; set; }
 }
 
 public sealed partial class ModifierGroupRow : EditableRow
@@ -269,7 +274,11 @@ public sealed partial class ModifierGroupRow : EditableRow
         var r = new ModifierGroupRow { Id = g.Id, Name = g.Name, MinSelect = g.MinSelect, MaxSelect = g.MaxSelect, IsActive = g.IsActive };
         foreach (var m in g.Modifiers)
         {
-            var mr = new ModifierRow { Id = m.Id, Name = m.Name, PriceDelta = m.PriceDelta, SortOrder = m.SortOrder, IsActive = m.IsActive };
+            var mr = new ModifierRow
+            {
+                Id = m.Id, Name = m.Name, PriceDelta = m.PriceDelta, SortOrder = m.SortOrder, IsActive = m.IsActive,
+                LinkedProductId = m.LinkedProductId, StockItemId = m.StockItemId, StockQuantityDelta = m.StockQuantityDelta,
+            };
             mr.MarkClean();
             r.Modifiers.Add(mr);
         }
@@ -277,7 +286,8 @@ public sealed partial class ModifierGroupRow : EditableRow
         return r;
     }
     public AdminModifierGroup ToDto() => new(Id, Name, MinSelect, MaxSelect, IsActive,
-        Modifiers.Select((m, i) => new AdminModifier(m.Id, m.Name, m.PriceDelta, m.SortOrder == 0 ? i : m.SortOrder, m.IsActive)).ToList());
+        Modifiers.Select((m, i) => new AdminModifier(m.Id, m.Name, m.PriceDelta, m.SortOrder == 0 ? i : m.SortOrder, m.IsActive,
+            m.LinkedProductId, m.StockItemId, m.StockItemId is null ? 0 : m.StockQuantityDelta)).ToList());
 }
 
 /// <summary>Porsiyon satırı. Fiyatlar tüm listeler için tutulur; tabloda seçili listenin fiyatı düzenlenir.</summary>
@@ -323,10 +333,31 @@ public sealed partial class ProductEditor : ObservableObject
     [ObservableProperty] public partial bool IsActive { get; set; } = true;
     public ObservableCollection<PortionRow> Portions { get; } = [];
     public ObservableCollection<PermissionOption> ModifierGroups { get; } = [];
+    /// <summary>Menü paketi içeriği; boşsa normal ürün.</summary>
+    public ObservableCollection<ComboComponentRow> ComboComponents { get; } = [];
+    /// <summary>Başka bir paketin içinde kullanılıyorsa bu ürün paket yapılamaz (bölüm gizlenir).</summary>
+    public bool CanBeCombo { get; init; } = true;
 
     public AdminProduct ToDto() => new(Id, CategoryId, Name, Description, null, StationId, VatRate, IsSoldOut, SortOrder, IsActive,
         Portions.Select((p, i) => new AdminPortion(p.Id, p.Name, p.RecipeMultiplier, i, new Dictionary<Guid, decimal>(p.Prices))).ToList(),
-        ModifierGroups.Where(g => g.IsChecked).Select(g => Guid.Parse(g.Key)).ToList());
+        ModifierGroups.Where(g => g.IsChecked).Select(g => Guid.Parse(g.Key)).ToList(),
+        ComboComponents.Where(c => c.ProductId is not null && c.PortionId is not null)
+            .Select(c => new AdminComboComponent(c.ProductId!.Value, c.PortionId!.Value, c.Quantity)).ToList());
+}
+
+/// <summary>Menü paketi içeriği satırı: ürün seçilince porsiyon listesi o ürünün porsiyonları olur.</summary>
+public sealed partial class ComboComponentRow(Func<Guid, IReadOnlyList<Option<Guid>>> portionsOf) : ObservableObject
+{
+    [ObservableProperty] public partial Guid? ProductId { get; set; }
+    [ObservableProperty] public partial Guid? PortionId { get; set; }
+    [ObservableProperty] public partial decimal Quantity { get; set; } = 1;
+    public IReadOnlyList<Option<Guid>> PortionOptions => ProductId is { } id ? portionsOf(id) : [];
+
+    partial void OnProductIdChanged(Guid? value)
+    {
+        OnPropertyChanged(nameof(PortionOptions));
+        if (PortionOptions.All(o => o.Value != PortionId)) PortionId = PortionOptions.FirstOrDefault()?.Value;
+    }
 }
 
 public sealed record FailedTicket(Guid Id, string Station, int CheckNo, DateTimeOffset CreatedAt, string? Error);

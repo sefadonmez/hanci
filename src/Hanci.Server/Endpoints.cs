@@ -179,6 +179,25 @@ public static class Endpoints
         reports.MapGet("/staff", (DateOnly from, DateOnly to, ReportService s, CancellationToken ct) => s.StaffReportAsync(from, to, ct));
         reports.MapGet("/insights", (DateOnly from, DateOnly to, ReportService s, CancellationToken ct) => s.InsightAsync(from, to, ct));
 
+        // Stok, reçete, maliyet
+        var stock = secured.MapGroup("/stock").RequireAuthorization(Permissions.ManageStock);
+        stock.MapGet("/items", (StockService s, CancellationToken ct) => s.ItemsAsync(ct));
+        stock.MapPost("/items", (SaveStockItemRequest r, StockService s, CancellationToken ct) => s.SaveItemAsync(r, ct));
+        stock.MapDelete("/items/{id:guid}", async (Guid id, StockService s, CancellationToken ct) => new MessageDto(await s.DeleteItemAsync(id, ct)));
+        stock.MapGet("/items/{id:guid}/recipe", (Guid id, StockService s, CancellationToken ct) => s.ItemRecipeAsync(id, ct));
+        stock.MapPost("/items/{id:guid}/recipe", async (Guid id, RecipeDto r, StockService s, CancellationToken ct) => { await s.SaveItemRecipeAsync(id, r, ct); return Results.NoContent(); });
+        stock.MapGet("/products/{id:guid}/recipe", (Guid id, StockService s, CancellationToken ct) => s.ProductRecipeAsync(id, ct));
+        stock.MapPost("/products/{id:guid}/recipe", async (Guid id, RecipeDto r, StockService s, CancellationToken ct) => { await s.SaveProductRecipeAsync(id, r, ct); return Results.NoContent(); });
+        stock.MapGet("/costs", (StockService s, CancellationToken ct) => s.CostsAsync(ct));
+        stock.MapPost("/entries", async (StockEntryRequest r, StockService s, CancellationToken ct) => { await s.EntryAsync(r, ct); return Results.NoContent(); });
+        stock.MapPost("/count", (StockCountRequest r, StockService s, CancellationToken ct) => s.CountAsync(r, ct));
+        stock.MapGet("/movements", (DateOnly from, DateOnly to, Guid? item, StockMovementTypeDto? type, StockService s, CancellationToken ct) =>
+            s.MovementsAsync(from, to, item, type, ct));
+        stock.MapGet("/profit", (DateOnly from, DateOnly to, StockService s, CancellationToken ct) => s.ProfitAsync(from, to, ct));
+        // Ana menüdeki uyarı: stok yetkisi olmayan da sayıyı görmez, 0 döner
+        secured.MapGet("/stock/critical-count", async (StockService s, CurrentUser u, CancellationToken ct) =>
+            u.Has(Permissions.ManageStock) ? await s.CriticalCountAsync(ct) : 0);
+
         MapAdmin(secured.MapGroup("/admin"));
     }
 
@@ -226,13 +245,27 @@ public static class Endpoints
         settings.MapDelete("/customers/{id:guid}", async (Guid id, AdminService s, CancellationToken ct) => new MessageDto(await s.DeleteCustomerAsync(id, ct)));
         settings.MapPost("/customers/{id:guid}/forget", async (Guid id, ForgetCustomerRequest r, AdminService s, CancellationToken ct) => new MessageDto(await s.ForgetCustomerAsync(id, r, ct)));
         settings.MapDelete("/payment-methods/{id:guid}", async (Guid id, AdminService s, CancellationToken ct) => new MessageDto(await s.DeletePaymentMethodAsync(id, ct)));
-        settings.MapGet("/settings", async (SettingsService s, CancellationToken ct) => new SettingsDto(await s.GetAllAsync(ct)));
-        settings.MapPost("/settings", async (SettingsDto d, SettingsService s, HanciDbContext db, AuditService audit, CancellationToken ct) =>
+        // Sadece bilinen ayarlar döner (QR menü anahtarı gibi ayrı saklanan değerler bu listeye girmez)
+        settings.MapGet("/settings", async (SettingsService s, CancellationToken ct) =>
+            new SettingsDto((await s.GetAllAsync(ct)).Where(kv => SettingsService.Defaults.ContainsKey(kv.Key)).ToDictionary()));
+        settings.MapPost("/settings", async (SettingsDto d, SettingsService s, QrMenuService qr, HanciDbContext db, AuditService audit, CancellationToken ct) =>
         {
             audit.Log("Settings.Saved", "Setting", null, d.Values);
             await s.SaveAsync(db, d.Values, ct);
+            qr.MenuChanged(); // restoran adı QR menüde görünür
             return Results.NoContent();
         });
+        settings.MapGet("/qr-menu", (QrMenuService s, CancellationToken ct) => s.GetSettingsAsync(ct));
+        settings.MapPost("/qr-menu", async (SaveQrMenuRequest r, QrMenuService s, AuditService audit, HanciDbContext db, CancellationToken ct) =>
+        {
+            await s.SaveSettingsAsync(r, ct);
+            // Anahtarın kendisi denetim kaydına yazılmaz
+            audit.Log("QrMenu.Saved", "Setting", null, new { r.AutoPublish, r.Owner, r.Repo, r.Branch, r.PublicUrl, Token = r.Token is null ? "değişmedi" : r.Token.Length == 0 ? "silindi" : "yenilendi" });
+            await db.SaveChangesAsync(ct);
+            return await s.GetSettingsAsync(ct);
+        });
+        settings.MapPost("/qr-menu/publish", (QrMenuService s, CancellationToken ct) => s.PublishAsync(true, ct));
+        settings.MapGet("/qr-menu/html", async (QrMenuService s, CancellationToken ct) => new QrMenuHtmlDto(await s.BuildHtmlAsync(ct)));
         settings.MapGet("/failed-tickets", async (AdminService s, CancellationToken ct) =>
             (await s.FailedTicketsAsync(ct)).Select(t => new { t.Id, t.Station, t.CheckNo, t.CreatedAt, t.Error }));
         settings.MapPost("/tickets/{id:guid}/reprint", async (Guid id, AdminService s, PrintQueue q, CancellationToken ct) =>

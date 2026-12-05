@@ -1,8 +1,10 @@
 <UserControl x:Class="Hanci.Desktop.Views.AdminView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:t="clr-namespace:Hanci.Desktop.Themes"
              x:Name="Root">
     <UserControl.Resources>
+        <t:BindingProxy x:Key="Proxy" Data="{Binding}"/>
         <Style x:Key="Toolbar" TargetType="StackPanel">
             <Setter Property="Orientation" Value="Horizontal"/>
             <Setter Property="Margin" Value="0,0,0,8"/>
@@ -234,6 +236,43 @@
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
 
+                                <StackPanel Visibility="{Binding CanBeCombo, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="Menü paketi içeriği (boşsa normal ürün)" FontWeight="SemiBold" FontSize="16" Margin="0,16,0,4"/>
+                                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" TextTrimming="None"
+                                               Text="Örn. Burger Menü = 1 Burger + 1 Patates. Fişte her ürün kendi hazırlama yerine gider, stoktan kendi reçetesi düşer. İçecek seçimi için Seçenekler sekmesinde bir grup açıp seçenekleri ürünlere bağlayın, sonra bu pakette işaretleyin."/>
+                                    <DataGrid ItemsSource="{Binding ComboComponents}" Style="{StaticResource EditGrid}" MaxHeight="220" Margin="0,6,0,0"
+                                              Visibility="{Binding ComboComponents.Count, Converter={StaticResource HasValueToVis}}">
+                                        <DataGrid.Columns>
+                                            <DataGridTemplateColumn Header="Ürün" Width="*">
+                                                <DataGridTemplateColumn.CellTemplate>
+                                                    <DataTemplate>
+                                                        <ComboBox ItemsSource="{Binding DataContext.ComboProductOptions, ElementName=Root}" DisplayMemberPath="Text" SelectedValuePath="Value"
+                                                                  SelectedValue="{Binding ProductId, UpdateSourceTrigger=PropertyChanged}"/>
+                                                    </DataTemplate>
+                                                </DataGridTemplateColumn.CellTemplate>
+                                            </DataGridTemplateColumn>
+                                            <DataGridTemplateColumn Header="Porsiyon" Width="150">
+                                                <DataGridTemplateColumn.CellTemplate>
+                                                    <DataTemplate>
+                                                        <ComboBox ItemsSource="{Binding PortionOptions}" DisplayMemberPath="Text" SelectedValuePath="Value"
+                                                                  SelectedValue="{Binding PortionId, UpdateSourceTrigger=PropertyChanged}"/>
+                                                    </DataTemplate>
+                                                </DataGridTemplateColumn.CellTemplate>
+                                            </DataGridTemplateColumn>
+                                            <DataGridTextColumn Header="Adet" Binding="{Binding Quantity, UpdateSourceTrigger=LostFocus}" Width="70"/>
+                                            <DataGridTemplateColumn Width="70">
+                                                <DataGridTemplateColumn.CellTemplate>
+                                                    <DataTemplate>
+                                                        <Button Content="Sil" Style="{StaticResource RowDeleteButton}"
+                                                                Command="{Binding DataContext.RemoveComboComponentCommand, ElementName=Root}" CommandParameter="{Binding}"/>
+                                                    </DataTemplate>
+                                                </DataGridTemplateColumn.CellTemplate>
+                                            </DataGridTemplateColumn>
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                    <Button Content="+ Pakete Ürün Ekle" Command="{Binding DataContext.AddComboComponentCommand, ElementName=Root}" HorizontalAlignment="Left"/>
+                                </StackPanel>
+
                                 <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
                                     <Button Content="Ürünü Kaydet" Command="{Binding DataContext.SaveProductCommand, ElementName=Root}" Style="{StaticResource PrimaryButton}" MinWidth="200"/>
                                     <Button Content="Ürünü Sil" Command="{Binding DataContext.DeleteProductCommand, ElementName=Root}" Style="{StaticResource DangerButton}" MinWidth="140"/>
@@ -272,6 +311,8 @@
                                     <CheckBox Content="Aktif" IsChecked="{Binding IsActive}" VerticalAlignment="Bottom" Margin="0,0,0,8"/>
                                 </StackPanel>
                                 <TextBlock Text="Seçenekler" FontWeight="SemiBold" FontSize="16" Margin="0,12,0,4"/>
+                                <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" TextTrimming="None" Margin="0,0,0,4"
+                                           Text="Ürüne bağla: menü paketinde içecek gibi seçimler için (Kola seçilince bara Kola gider, stoktan Kola düşer). Stok etkisi temel birimdedir: ekstra peynir +30 (gr), soğansız -20 (gr)."/>
                             </StackPanel>
                             <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
                                 <Button Content="+ Seçenek" Command="{Binding DataContext.AddModifierCommand, ElementName=Root}"/>
@@ -281,8 +322,27 @@
                             <DataGrid ItemsSource="{Binding Modifiers}" Style="{StaticResource EditGrid}">
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="Seçenek" Binding="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
-                                    <DataGridTextColumn Header="Fiyat farkı (₺)" Binding="{Binding PriceDelta, UpdateSourceTrigger=LostFocus}" Width="140"/>
-                                    <DataGridTextColumn Header="Sıra" Binding="{Binding SortOrder, UpdateSourceTrigger=LostFocus}" Width="70"/>
+                                    <DataGridTextColumn Header="Fiyat farkı (₺)" Binding="{Binding PriceDelta, UpdateSourceTrigger=LostFocus}" Width="120"/>
+                                    <DataGridTemplateColumn Header="Ürüne bağla (paket seçimi)" Width="190">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <ComboBox ItemsSource="{Binding DataContext.LinkedProductOptions, ElementName=Root}" DisplayMemberPath="Text" SelectedValuePath="Value"
+                                                          SelectedValue="{Binding LinkedProductId, UpdateSourceTrigger=PropertyChanged}"/>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="Stok kalemi" Width="170"
+                                                            Visibility="{Binding Data.CanStock, Source={StaticResource Proxy}, Converter={StaticResource BoolToVis}}">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <ComboBox ItemsSource="{Binding DataContext.StockItemOptions, ElementName=Root}" DisplayMemberPath="Text" SelectedValuePath="Value"
+                                                          SelectedValue="{Binding StockItemId, UpdateSourceTrigger=PropertyChanged}"/>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="Stok etkisi (+/-)" Binding="{Binding StockQuantityDelta, UpdateSourceTrigger=LostFocus}" Width="110"
+                                                        Visibility="{Binding Data.CanStock, Source={StaticResource Proxy}, Converter={StaticResource BoolToVis}}"/>
+                                    <DataGridTextColumn Header="Sıra" Binding="{Binding SortOrder, UpdateSourceTrigger=LostFocus}" Width="60"/>
                                     <DataGridCheckBoxColumn Header="Aktif" Binding="{Binding IsActive, UpdateSourceTrigger=PropertyChanged}" Width="70"/>
                                 <DataGridTemplateColumn Width="70">
                                     <DataGridTemplateColumn.CellTemplate>
@@ -557,6 +617,36 @@
                             </DataGrid.Columns>
                         </DataGrid>
 
+                        <TextBlock Text="Müşteri Ekranı (bu bilgisayar)" Style="{StaticResource Title}" Margin="0,24,0,4"/>
+                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" TextTrimming="None" MaxWidth="900" HorizontalAlignment="Left"
+                                   Text="Kasaya ikinci bir monitör bağlayıp müşteriye çevirin: adisyondaki ürünler, toplam ve para üstü orada görünür. Boştayken logo veya kampanya yazısı gösterilir. Bu ayar sadece bu bilgisayar içindir."/>
+                        <Grid MaxWidth="900" HorizontalAlignment="Left" Margin="0,8,0,0">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="220"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                            <CheckBox Grid.ColumnSpan="2" Content="Bu bilgisayarda müşteri ekranını kullan" IsChecked="{Binding CdEnabled}" Margin="0,4"/>
+                            <TextBlock Grid.Row="1" Text="Ekran" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <DockPanel Grid.Row="1" Grid.Column="1" Margin="0,4">
+                                <Button DockPanel.Dock="Right" Content="Ekranları Yenile" Command="{Binding RefreshMonitorsCommand}" Margin="8,0,0,0"/>
+                                <ComboBox ItemsSource="{Binding CdMonitorOptions}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding CdMonitor}"/>
+                            </DockPanel>
+                            <StackPanel Grid.Row="2" VerticalAlignment="Center">
+                                <TextBlock Text="Boştaki yazı" FontWeight="SemiBold"/>
+                                <TextBlock Text="Kampanya, hoş geldiniz" Style="{StaticResource Muted}" FontSize="12"/>
+                            </StackPanel>
+                            <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding CdMessage, UpdateSourceTrigger=PropertyChanged}" Margin="0,4" MaxLength="200"/>
+                            <StackPanel Grid.Row="3" VerticalAlignment="Center">
+                                <TextBlock Text="Boştaki resim" FontWeight="SemiBold"/>
+                                <TextBlock Text="Boşsa restoran adı yazılır" Style="{StaticResource Muted}" FontSize="12"/>
+                            </StackPanel>
+                            <DockPanel Grid.Row="3" Grid.Column="1" Margin="0,4">
+                                <Button DockPanel.Dock="Right" Content="Kaldır" Command="{Binding ClearCdImageCommand}" Margin="8,0,0,0"/>
+                                <Button DockPanel.Dock="Right" Content="Resim Seç" Command="{Binding ChooseCdImageCommand}" Margin="8,0,0,0"/>
+                                <TextBox Text="{Binding CdImage}" IsReadOnly="True" VerticalContentAlignment="Center"/>
+                            </DockPanel>
+                        </Grid>
+                        <TextBlock Text="{Binding CdStatus}" Style="{StaticResource Muted}" Margin="0,4,0,0"/>
+                        <Button Content="Uygula ve Kaydet" Command="{Binding SaveCustomerDisplayCommand}" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left" MinWidth="200" Margin="0,8,0,0"/>
+
                         <StackPanel Margin="0,16,0,0" Visibility="{Binding FailedTickets.Count, Converter={StaticResource HasValueToVis}}">
                             <TextBlock Text="Yazdırılamayan fişler" Style="{StaticResource Title}" Foreground="{StaticResource DangerBrush}"/>
                             <ItemsControl ItemsSource="{Binding FailedTickets}">
@@ -746,6 +836,86 @@
                                    Style="{StaticResource Muted}" TextWrapping="Wrap" TextTrimming="None"/>
                         <Button Content="Demo Restoran Yükle" Command="{Binding LoadDemoCommand}" Style="{StaticResource AccentButton}" HorizontalAlignment="Left" MinWidth="200"/>
                     </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="QR Menü" Visibility="{Binding CanSettings, Converter={StaticResource BoolToVis}}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="8">
+                    <Grid MaxWidth="1100" HorizontalAlignment="Left">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="320"/></Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,0,24,0">
+                            <TextBlock Text="QR Menü" Style="{StaticResource Title}"/>
+                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" TextTrimming="None"
+                                       Text="Menünüz internette tek sayfalık bir web sayfası olarak yayınlanır; müşteri masadaki QR kodu okutup Wi-Fi veya mobil veriyle açar. Telefonlar Ana PC'ye hiç bağlanmaz: Hancı sadece menü sayfasını (ürün adı, açıklama, fiyat) sizin GitHub deponuza yazar. Sayfayı ücretsiz olarak GitHub Pages veya Cloudflare Pages yayınlar."/>
+
+                            <Expander Header="Nasıl kurulur? (bir kerelik, 10 dakika)" Margin="0,10,0,4">
+                                <TextBlock TextWrapping="Wrap" TextTrimming="None" Margin="8,6,0,0" LineHeight="22"
+                                           Text="1. github.com'da ücretsiz hesap açın ve yeni bir depo (repository) oluşturun, örn. lokantam-menu. &quot;Public&quot; seçin ve &quot;Add a README&quot; işaretleyin.&#x0a;2. Yayınlama: ya depoda Settings → Pages → Branch: main → Save (adres: https://kullaniciadi.github.io/lokantam-menu/),&#x0a;    ya da Cloudflare Pages'te &quot;Connect to Git&quot; ile bu depoyu seçin (adres: https://lokantam-menu.pages.dev).&#x0a;3. Anahtar: GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token.&#x0a;    Repository access: &quot;Only select repositories&quot; → sadece menü deposu. Permissions → Contents: &quot;Read and write&quot;. Başka izin vermeyin.&#x0a;4. Aşağıya kullanıcı adını, depo adını, menü adresini ve anahtarı girip Kaydet'e, sonra Şimdi Yayınla'ya basın.&#x0a;&#x0a;Anahtar sadece bu Ana PC'de, Windows şifrelemesiyle saklanır; hiçbir ekranda gösterilmez, yedekle başka bilgisayara taşınsa da açılamaz. Anahtar yalnızca menü deposuna yazabilir; çalınsa bile Hancı'ya veya bilgisayarınıza erişim vermez."/>
+                            </Expander>
+
+                            <Grid Margin="0,10,0,0">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="220"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <TextBlock Text="GitHub kullanıcı adı" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <TextBox Grid.Column="1" Text="{Binding QrOwner, UpdateSourceTrigger=PropertyChanged}" Margin="0,4"/>
+                                <TextBlock Grid.Row="1" Text="Depo adı" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding QrRepo, UpdateSourceTrigger=PropertyChanged}" Margin="0,4"/>
+                                <TextBlock Grid.Row="2" Text="Dal (branch)" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding QrBranch, UpdateSourceTrigger=PropertyChanged}" Margin="0,4" Width="200" HorizontalAlignment="Left"/>
+                                <StackPanel Grid.Row="3" VerticalAlignment="Center">
+                                    <TextBlock Text="Menü adresi" FontWeight="SemiBold"/>
+                                    <TextBlock Text="QR kod bu adrese gider" Style="{StaticResource Muted}" FontSize="12"/>
+                                </StackPanel>
+                                <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding QrPublicUrl, UpdateSourceTrigger=PropertyChanged}" Margin="0,4"/>
+                                <StackPanel Grid.Row="4" VerticalAlignment="Center">
+                                    <TextBlock Text="Erişim anahtarı" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{Binding QrTokenStatus}" Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" TextTrimming="None"/>
+                                </StackPanel>
+                                <DockPanel Grid.Row="4" Grid.Column="1" Margin="0,4">
+                                    <Button DockPanel.Dock="Right" Content="Anahtarı Sil" Command="{Binding DeleteQrTokenCommand}" Margin="8,0,0,0" MinHeight="40"
+                                            Visibility="{Binding QrHasToken, Converter={StaticResource BoolToVis}}"/>
+                                    <PasswordBox x:Name="QrTokenBox" PasswordChanged="QrTokenBox_PasswordChanged" VerticalContentAlignment="Center" VerticalAlignment="Center"
+                                                 ToolTip="Yeni anahtar yapıştırın. Boş bırakırsanız kayıtlı anahtar değişmez."/>
+                                </DockPanel>
+                                <CheckBox Grid.Row="5" Grid.Column="1" IsChecked="{Binding QrAutoPublish}" Margin="0,8">
+                                    <TextBlock TextWrapping="Wrap" Text="Menü değişince otomatik yayınla (fiyat, ürün ve tükendi bilgisi 1 dakika içinde sayfaya yansır)"/>
+                                </CheckBox>
+                            </Grid>
+
+                            <WrapPanel Margin="0,8,0,0">
+                                <Button Content="Kaydet" Command="{Binding SaveQrMenuCommand}" Style="{StaticResource PrimaryButton}" MinWidth="160" Margin="0,0,8,8"/>
+                                <Button Content="Şimdi Yayınla" Command="{Binding PublishQrMenuCommand}" Style="{StaticResource AccentButton}" MinWidth="160" Margin="0,0,8,8"/>
+                                <Button Content="Sayfayı Dosyaya Kaydet" Command="{Binding ExportQrMenuCommand}" MinWidth="200" Margin="0,0,8,8"
+                                        ToolTip="GitHub kullanmadan, sayfayı kendiniz bir yere yüklemek isterseniz"/>
+                            </WrapPanel>
+                            <TextBlock Text="{Binding QrStatus}" TextWrapping="Wrap" TextTrimming="None" FontWeight="SemiBold" Margin="0,4,0,0">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding QrHasError}" Value="True"><Setter Property="Foreground" Value="{StaticResource DangerBrush}"/></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </StackPanel>
+
+                        <Border Grid.Column="1" Style="{StaticResource Card}" VerticalAlignment="Top" Padding="16">
+                            <StackPanel>
+                                <TextBlock Text="Masa QR kodu" FontWeight="SemiBold" FontSize="16" HorizontalAlignment="Center"/>
+                                <Border Width="240" Height="240" Margin="0,10" Background="White">
+                                    <Grid>
+                                        <Image Source="{Binding QrImage}" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+                                        <TextBlock Text="Menü adresini girince QR kod burada görünür" Style="{StaticResource Muted}" TextWrapping="Wrap" TextTrimming="None"
+                                                   TextAlignment="Center" VerticalAlignment="Center" Margin="16"
+                                                   Visibility="{Binding QrImage, Converter={StaticResource NoValueToVis}}"/>
+                                    </Grid>
+                                </Border>
+                                <Button Content="Yazdır (masa kartı)" Command="{Binding PrintQrCommand}" Margin="0,0,0,6"/>
+                                <Button Content="Resim Olarak Kaydet" Command="{Binding SaveQrImageCommand}"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
                 </ScrollViewer>
             </TabItem>
         </TabControl>

@@ -29,6 +29,8 @@ public sealed partial class HomeViewModel : PageViewModel
             tiles.Add(new("💰", "Kasa", "Kasa aç/kapat, giriş-çıkış, gün sonu", "#15803D", () => Shell.NavigateAsync(new CashViewModel(Shell)), Wide: true));
         if (s.Can(Permissions.ViewReports))
             tiles.Add(new("📊", "Raporlar", "Gün, tarih aralığı, işlem kaydı", "#7C3AED", () => Shell.NavigateAsync(new ReportsViewModel(Shell))));
+        if (s.Can(Permissions.ManageStock))
+            tiles.Add(new("📦", "Stok ve Maliyet", "Stok, reçete, sayım, kâr", "#4D7C0F", () => Shell.NavigateAsync(new StockViewModel(Shell))));
         if (s.Can(Permissions.ManageMenu))
             tiles.Add(new("📋", "Menü ve Ürünler", "Kategori, ürün, fiyat, seçenek", "#2563EB", () => Admin(AdminViewModel.TabProducts)));
         if (s.Can(Permissions.ManageSettings))
@@ -61,6 +63,24 @@ public sealed partial class HomeViewModel : PageViewModel
 
     [RelayCommand] private Task OpenUpdateAsync() => Shell.NavigateAsync(new UpdateViewModel(Shell));
 
+    /// <summary>Kritik seviyenin altına düşen stok kalemi varsa uyarı (sadece stok yetkisi olana).</summary>
+    [ObservableProperty] public partial string? StockBanner { get; set; }
+
+    [RelayCommand] private Task OpenStockAsync() => Shell.NavigateAsync(new StockViewModel(Shell) { OnlyCritical = true });
+
+    private async Task LoadStockBannerAsync()
+    {
+        if (!Session.Can(Permissions.ManageStock)) return;
+        try
+        {
+            var n = await Api.GetAsync<int>("/api/stock/critical-count");
+            StockBanner = n > 0 ? $"{n} stok kalemi kritik seviyede  ·  sipariş vermek için dokunun" : null;
+        }
+        catch (Services.ApiException) { }
+    }
+
+    private void OnStockChanged() => ShellViewModel.OnUi(() => _ = LoadStockBannerAsync());
+
     private Task Admin(int tab) => Shell.NavigateAsync(new AdminViewModel(Shell, tab));
 
     [RelayCommand] private Task OpenAsync(HomeTile tile) => tile.Open();
@@ -68,7 +88,9 @@ public sealed partial class HomeViewModel : PageViewModel
     public override async Task OnShownAsync()
     {
         Session.Hub.TablesChanged += OnTablesChanged;
+        Session.Hub.StockChanged += OnStockChanged;
         await LoadStatsAsync();
+        await LoadStockBannerAsync();
         if (Session.Can(Permissions.ManageSettings))
         {
             try
@@ -83,7 +105,11 @@ public sealed partial class HomeViewModel : PageViewModel
         }
     }
 
-    public override void OnHidden() => Session.Hub.TablesChanged -= OnTablesChanged;
+    public override void OnHidden()
+    {
+        Session.Hub.TablesChanged -= OnTablesChanged;
+        Session.Hub.StockChanged -= OnStockChanged;
+    }
 
     private void OnTablesChanged() =>
         ShellViewModel.OnUi(async () => { try { await LoadStatsAsync(); } catch (Services.ApiException) { } });

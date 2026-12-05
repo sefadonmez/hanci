@@ -8,13 +8,14 @@ namespace Hanci.Desktop.ViewModels;
 /// <summary>Yönetim: menü, salon, personel, yazıcı/cihaz, ödeme tipleri, ayarlar. Her sekme kendi listesini yükler ve kaydeder.</summary>
 public sealed partial class AdminViewModel(ShellViewModel shell, int initialTab = 0) : PageViewModel(shell)
 {
-    // Sekme sırası: 0 Kategoriler, 1 Ürünler, 2 Seçenekler, 3 Salon ve Masalar, 4 Personel, 5 Yazıcı ve Cihazlar, 6 Ödeme ve Fiyat, 7 Müşteriler, 8 Ayarlar
+    // Sekme sırası: 0 Kategoriler, 1 Ürünler, 2 Seçenekler, 3 Salon ve Masalar, 4 Personel, 5 Yazıcı ve Cihazlar, 6 Ödeme ve Fiyat, 7 Müşteriler, 8 Ayarlar, 9 QR Menü
     public const int TabProducts = 1, TabAreas = 3, TabUsers = 4, TabDevices = 5, TabPayments = 6, TabCustomers = 7, TabSettings = 8;
     [ObservableProperty] public partial int SelectedTab { get; set; } = initialTab;
 
     public bool CanMenu => Session.Can(Permissions.ManageMenu);
     public bool CanSettings => Session.Can(Permissions.ManageSettings);
     public bool CanUsers => Session.Can(Permissions.ManageUsers);
+    public bool CanStock => Session.Can(Permissions.ManageStock);
 
     // Ortak seçim listeleri (ComboBox'lar için). Boş seçenek: Guid? = null
     public ObservableCollection<Option<Guid?>> StationOptions { get; } = [];
@@ -24,6 +25,11 @@ public sealed partial class AdminViewModel(ShellViewModel shell, int initialTab 
     public ObservableCollection<Option<Guid>> CategoryOptions { get; } = [];
     public ObservableCollection<Option<Guid>> AreaOptions { get; } = [];
     public ObservableCollection<Option<Guid>> RoleOptions { get; } = [];
+    /// <summary>Menü paketine konabilecek ürünler (paket olmayanlar).</summary>
+    public ObservableCollection<Option<Guid>> ComboProductOptions { get; } = [];
+    /// <summary>Seçeneğin bağlanabileceği ürünler (paket içeceği gibi).</summary>
+    public ObservableCollection<Option<Guid?>> LinkedProductOptions { get; } = [];
+    public ObservableCollection<Option<Guid?>> StockItemOptions { get; } = [];
     public List<Option<PrinterConnectionDto>> ConnectionOptions { get; } = [new(PrinterConnectionDto.Network, "Ağ (IP)"), new(PrinterConnectionDto.WindowsDriver, "Windows yazıcısı (USB)")];
     public List<Option<int>> PaperOptions { get; } = [new(80, "80 mm"), new(58, "58 mm")];
     public List<Option<TerminalTypeDto>> TerminalTypeOptions { get; } = [new(TerminalTypeDto.Main, "Ana PC / Kasa"), new(TerminalTypeDto.Waiter, "Garson"), new(TerminalTypeDto.KitchenDisplay, "Mutfak ekranı")];
@@ -95,6 +101,8 @@ public sealed partial class AdminViewModel(ShellViewModel shell, int initialTab 
             SelectedArea ??= Areas.FirstOrDefault();
             OnPropertyChanged(nameof(AreaTables));
             await LoadSettingsAsync();
+            await LoadQrMenuAsync();
+            LoadCustomerDisplay();
             await LoadCustomersAsync();
         }
         if (CanMenu)
@@ -105,6 +113,13 @@ public sealed partial class AdminViewModel(ShellViewModel shell, int initialTab 
             Products.Clear();
             foreach (var p in await Api.GetAsync<List<AdminProduct>>("/api/admin/products")) Products.Add(p);
             OnPropertyChanged(nameof(FilteredProducts));
+            if (CanStock)
+            {
+                StockItemOptions.Clear();
+                StockItemOptions.Add(new(null, "(yok)"));
+                foreach (var s in (await Api.GetAsync<List<StockItemDto>>("/api/stock/items")).Where(s => s.IsActive))
+                    StockItemOptions.Add(new(s.Id, $"{s.Name} ({StockUnits.BaseName(s.Unit)})"));
+            }
             if (!CanSettings)
             {
                 // Hazırlama yerleri listesi ayar yetkisi ister; yetki yoksa ürünlerde sadece "(hiçbir yere)" görünür.
@@ -142,6 +157,7 @@ public sealed partial class AdminViewModel(ShellViewModel shell, int initialTab 
         ProductCategoryFilter = ProductFilterOptions.Any(o => o.Value == filter) ? filter : null;
         Set(AreaOptions, Areas.Select(a => new Option<Guid>(a.Id, a.Name)));
         Set(RoleOptions, Roles.Select(r => new Option<Guid>(r.Id, r.Name)));
+        RefreshProductOptions();
         ProductPriceListId ??= PriceLists.FirstOrDefault(p => p.IsDefault)?.Id;
     }
 
@@ -267,12 +283,28 @@ public sealed partial class AdminViewModel(ShellViewModel shell, int initialTab 
 
     // ── Ürünler ───────────────────────────────────────────────────
 
+    private void RefreshProductOptions()
+    {
+        var plain = Products.Where(p => p.ComboComponents is not { Count: > 0 }).OrderBy(p => p.Name, StringComparer.Create(Tr, true)).ToList();
+        ComboProductOptions.Clear();
+        foreach (var p in plain) ComboProductOptions.Add(new(p.Id, p.Name));
+        LinkedProductOptions.Clear();
+        LinkedProductOptions.Add(new(null, "(yok)"));
+        foreach (var p in plain) LinkedProductOptions.Add(new(p.Id, p.Name));
+    }
+
+    private static readonly System.Globalization.CultureInfo Tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+
+    private IReadOnlyList<Option<Guid>> PortionsOf(Guid productId) =>
+        Products.FirstOrDefault(p => p.Id == productId)?.Portions.Select(x => new Option<Guid>(x.Id, x.Name)).ToList() ?? [];
+
     private void EditProduct(AdminProduct p)
     {
         var editor = new ProductEditor
         {
             Id = p.Id, Name = p.Name, CategoryId = p.CategoryId, Description = p.Description, StationId = p.PreparationStationId,
             VatRate = p.VatRate, IsSoldOut = p.IsSoldOut, SortOrder = p.SortOrder, IsActive = p.IsActive,
+            CanBeCombo = !UsedInCombo(p.Id),
         };
         foreach (var portion in p.Portions)
         {
@@ -281,9 +313,26 @@ public sealed partial class AdminViewModel(ShellViewModel shell, int initialTab 
             editor.Portions.Add(row);
         }
         AddGroupOptions(editor, p.ModifierGroupIds);
+        foreach (var c in p.ComboComponents ?? [])
+            editor.ComboComponents.Add(new ComboComponentRow(PortionsOf) { ProductId = c.ProductId, PortionId = c.PortionId, Quantity = c.Quantity });
         ShowPrices(editor);
         Product = editor;
     }
+
+    /// <summary>Başka bir paketin içindeki ürün paket yapılamaz.</summary>
+    private bool UsedInCombo(Guid productId) => Products.Any(x => x.ComboComponents?.Any(c => c.ProductId == productId) == true);
+
+    [RelayCommand]
+    private void AddComboComponent()
+    {
+        if (Product is null) return;
+        if (Product.Id != Guid.Empty && UsedInCombo(Product.Id)) { Shell.Toast($"{Product.Name} bir menü paketinin içinde; kendisi paket yapılamaz.", isError: true); return; }
+        var first = ComboProductOptions.FirstOrDefault(o => o.Value != Product.Id);
+        Product.ComboComponents.Add(new ComboComponentRow(PortionsOf) { ProductId = first?.Value });
+    }
+
+    [RelayCommand]
+    private void RemoveComboComponent(ComboComponentRow row) => Product?.ComboComponents.Remove(row);
 
     private void AddGroupOptions(ProductEditor editor, IReadOnlyList<Guid> selected)
     {
@@ -333,6 +382,7 @@ public sealed partial class AdminViewModel(ShellViewModel shell, int initialTab 
         Products.Clear();
         foreach (var p in await Api.GetAsync<List<AdminProduct>>("/api/admin/products")) Products.Add(p);
         OnPropertyChanged(nameof(FilteredProducts));
+        RefreshProductOptions();
         SelectedProduct = Products.FirstOrDefault(p => p.Id == id);
     });
 
@@ -350,6 +400,7 @@ public sealed partial class AdminViewModel(ShellViewModel shell, int initialTab 
             SelectedProduct = null;
             Product = null;
             OnPropertyChanged(nameof(FilteredProducts));
+            RefreshProductOptions(); // silinen ürün paket / seçenek listelerinden de kalksın
             Shell.Toast(result.Message);
         });
     }

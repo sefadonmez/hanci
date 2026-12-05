@@ -37,6 +37,13 @@
             <TextBlock Foreground="White" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"><Run Text="🔔  "/><Run Text="{Binding UpdateBanner, Mode=OneWay}"/></TextBlock>
         </Button>
 
+        <!-- Kritik stok -->
+        <Button DockPanel.Dock="Top" Margin="6,0,6,12" Height="52" HorizontalContentAlignment="Left" Padding="18,0"
+                Style="{StaticResource DangerButton}" Command="{Binding OpenStockCommand}"
+                Visibility="{Binding StockBanner, Converter={StaticResource HasValueToVis}}">
+            <TextBlock Foreground="White" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"><Run Text="⚠  "/><Run Text="{Binding StockBanner, Mode=OneWay}"/></TextBlock>
+        </Button>
+
         <ScrollViewer VerticalScrollBarVisibility="Auto" PanningMode="VerticalOnly">
             <ItemsControl ItemsSource="{Binding Tiles}">
                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>

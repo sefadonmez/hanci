@@ -211,6 +211,7 @@ public sealed partial class PaymentViewModel(ShellViewModel shell, Guid checkId)
         var change = received is { } rr ? rr - amount - tip : 0;
         ResetInput();
         Check = check;
+        Shell.CustomerDisplay.PaymentMade(check, change);
 
         if (change > 0) await Shell.ShowMessageAsync("PARA ÜSTÜ", $"{change:N2} ₺");
         if (check.Status == CheckStatusDto.Paid)

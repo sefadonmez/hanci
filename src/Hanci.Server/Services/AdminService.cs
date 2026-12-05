@@ -65,12 +65,14 @@ public sealed class AdminService(HanciDbContext db, AuditService audit, Notifier
         var products = await db.Products.AsNoTracking().Where(x => x.DeletedAt == null)
             .Include(p => p.Portions).ThenInclude(x => x.Prices)
             .Include(p => p.ModifierGroups)
+            .Include(p => p.ComboComponents)
             .AsSplitQuery().OrderBy(p => p.SortOrder).ThenBy(p => p.Name).ToListAsync(ct);
         return products.Select(p => new AdminProduct(p.Id, p.CategoryId, p.Name, p.Description, p.ImagePath, p.PreparationStationId,
             p.VatRate, p.IsSoldOut, p.SortOrder, p.IsActive,
             p.Portions.Where(x => x.IsActive).OrderBy(x => x.SortOrder)
                 .Select(x => new AdminPortion(x.Id, x.Name, x.RecipeMultiplier, x.SortOrder, x.Prices.ToDictionary(pr => pr.PriceListId, pr => pr.Price))).ToList(),
-            p.ModifierGroups.OrderBy(g => g.SortOrder).Select(g => g.ModifierGroupId).ToList())).ToList();
+            p.ModifierGroups.OrderBy(g => g.SortOrder).Select(g => g.ModifierGroupId).ToList(),
+            p.ComboComponents.OrderBy(c => c.SortOrder).Select(c => new AdminComboComponent(c.ProductId, c.PortionId, c.Quantity)).ToList())).ToList();
     }
 
     public async Task<Guid> SaveProductAsync(AdminProduct dto, CancellationToken ct)
@@ -86,6 +88,7 @@ public sealed class AdminService(HanciDbContext db, AuditService audit, Notifier
         var p = dto.Id == Guid.Empty ? null : await db.Products
             .Include(x => x.Portions).ThenInclude(x => x.Prices)
             .Include(x => x.ModifierGroups)
+            .Include(x => x.ComboComponents)
             .AsSplitQuery().FirstOrDefaultAsync(x => x.Id == dto.Id, ct);
         if (dto.Id != Guid.Empty && p is null) throw new NotFoundException("Ürün");
         p ??= db.Products.Add(new Product { Name = "" }).Entity;
@@ -139,8 +142,41 @@ public sealed class AdminService(HanciDbContext db, AuditService audit, Notifier
         foreach (var gid in dto.ModifierGroupIds.Distinct())
             p.ModifierGroups.Add(new ProductModifierGroup { ProductId = p.Id, ModifierGroupId = gid, SortOrder = order++ });
 
+        if (dto.ComboComponents is { } parts) await SetComboComponentsAsync(p, parts, ct);
+
         await CommitAsync("Product.Saved", p.Id, new { dto.Name, dto.IsActive, dto.IsSoldOut }, ct, menu: true);
         return p.Id;
+    }
+
+    /// <summary>
+    /// Menü paketi içeriği. Paket içinde paket olmaz (iç içe paket fişte ve stokta karışıklık çıkarır);
+    /// başka bir paketin içinde kullanılan ürün de paket yapılamaz.
+    /// </summary>
+    private async Task SetComboComponentsAsync(Product p, IReadOnlyList<AdminComboComponent> parts, CancellationToken ct)
+    {
+        if (parts.Count > 20) throw new BusinessException("Menü paketinde en fazla 20 ürün olabilir.");
+        if (parts.Count > 0 && await db.ComboComponents.AnyAsync(c => c.ProductId == p.Id, ct))
+            throw new BusinessException($"{p.Name} başka bir menü paketinin içinde kullanılıyor; kendisi paket yapılamaz.");
+        var ids = parts.Select(x => x.ProductId).Distinct().ToList();
+        var products = await db.Products.AsNoTracking().Where(x => ids.Contains(x.Id) && x.DeletedAt == null)
+            .Include(x => x.Portions).Include(x => x.ComboComponents).AsSplitQuery().ToDictionaryAsync(x => x.Id, ct);
+        foreach (var part in parts)
+        {
+            if (part.ProductId == p.Id) throw new BusinessException("Menü paketi kendisini içeremez.");
+            if (!products.TryGetValue(part.ProductId, out var comp)) throw new NotFoundException("Paketteki ürün");
+            if (comp.ComboComponents.Count > 0) throw new BusinessException($"{comp.Name} de bir menü paketi; paketin içine paket konamaz.");
+            if (comp.Portions.All(x => x.Id != part.PortionId)) throw new BusinessException($"{comp.Name} için porsiyon bulunamadı.");
+            if (part.Quantity is <= 0 or > 99) throw new BusinessException($"{comp.Name}: adet 0 ile 99 arasında olmalı.");
+        }
+        db.ComboComponents.RemoveRange(p.ComboComponents);
+        p.ComboComponents.Clear();
+        var i = 0;
+        foreach (var part in parts)
+        {
+            var c = new ComboComponent { ComboProductId = p.Id, ProductId = part.ProductId, PortionId = part.PortionId, Quantity = part.Quantity, SortOrder = i++ };
+            p.ComboComponents.Add(c);
+            db.ComboComponents.Add(c);
+        }
     }
 
     /// <summary>"Tükendi" hızlı aç/kapa: garson ekranından da yapılabilir.</summary>
@@ -156,7 +192,8 @@ public sealed class AdminService(HanciDbContext db, AuditService audit, Notifier
     public async Task<List<AdminModifierGroup>> ModifierGroupsAsync(CancellationToken ct) =>
         (await db.ModifierGroups.AsNoTracking().Where(x => x.DeletedAt == null).Include(g => g.Modifiers).OrderBy(g => g.Name).ToListAsync(ct))
         .Select(g => new AdminModifierGroup(g.Id, g.Name, g.MinSelect, g.MaxSelect, g.IsActive,
-            g.Modifiers.Where(m => m.DeletedAt == null).OrderBy(m => m.SortOrder).Select(m => new AdminModifier(m.Id, m.Name, m.PriceDelta, m.SortOrder, m.IsActive)).ToList()))
+            g.Modifiers.Where(m => m.DeletedAt == null).OrderBy(m => m.SortOrder)
+                .Select(m => new AdminModifier(m.Id, m.Name, m.PriceDelta, m.SortOrder, m.IsActive, m.LinkedProductId, m.StockItemId, m.StockQuantityDelta)).ToList()))
         .ToList();
 
     public async Task<Guid> SaveModifierGroupAsync(AdminModifierGroup dto, CancellationToken ct)
@@ -167,6 +204,20 @@ public sealed class AdminService(HanciDbContext db, AuditService audit, Notifier
         var g = dto.Id == Guid.Empty ? null : await db.ModifierGroups.Include(x => x.Modifiers).FirstOrDefaultAsync(x => x.Id == dto.Id, ct);
         if (dto.Id != Guid.Empty && g is null) throw new NotFoundException("Seçenek grubu");
         g ??= db.ModifierGroups.Add(new ModifierGroup { Name = "" }).Entity;
+
+        var linkedIds = dto.Modifiers.Where(m => m.LinkedProductId != null).Select(m => m.LinkedProductId!.Value).Distinct().ToList();
+        var linkedProducts = await db.Products.AsNoTracking().Where(x => linkedIds.Contains(x.Id) && x.DeletedAt == null)
+            .Select(x => new { x.Id, x.Name, IsCombo = x.ComboComponents.Any() }).ToDictionaryAsync(x => x.Id, ct);
+        var stockIds = dto.Modifiers.Where(m => m.StockItemId != null).Select(m => m.StockItemId!.Value).Distinct().ToList();
+        var stockCount = await db.StockItems.CountAsync(x => stockIds.Contains(x.Id) && x.DeletedAt == null, ct);
+        if (stockCount != stockIds.Count) throw new NotFoundException("Stok kalemi");
+        foreach (var d in dto.Modifiers)
+        {
+            if (d.LinkedProductId is { } lp && (!linkedProducts.TryGetValue(lp, out var lpi) || lpi.IsCombo))
+                throw new BusinessException($"{d.Name}: bağlanan ürün bulunamadı veya bir menü paketi.");
+            if (d.StockItemId is null && d.StockQuantityDelta != 0) throw new BusinessException($"{d.Name}: stok miktarı için stok kalemi seçin.");
+            if (Math.Abs(d.StockQuantityDelta) > 1_000_000) throw new BusinessException($"{d.Name}: stok miktarı çok büyük.");
+        }
 
         g.Name = Required(dto.Name, "Grup adı");
         g.MinSelect = dto.MinSelect;
@@ -187,6 +238,9 @@ public sealed class AdminService(HanciDbContext db, AuditService audit, Notifier
             m.PriceDelta = d.PriceDelta;
             m.SortOrder = d.SortOrder;
             m.IsActive = d.IsActive;
+            m.LinkedProductId = d.LinkedProductId;
+            m.StockItemId = d.StockItemId;
+            m.StockQuantityDelta = d.StockItemId is null ? 0 : d.StockQuantityDelta;
         }
         await CommitAsync("ModifierGroup.Saved", g.Id, new { dto.Name }, ct, menu: true);
         return g.Id;
@@ -478,6 +532,11 @@ public sealed class AdminService(HanciDbContext db, AuditService audit, Notifier
         var name = await db.Products.Where(x => x.Id == id && x.DeletedAt == null).Select(x => x.Name).FirstOrDefaultAsync(ct) ?? throw new NotFoundException("Ürün");
         if (await db.CheckItems.AnyAsync(i => i.ProductId == id && i.Check!.Status == CheckStatus.Open && i.Status != CheckItemStatus.Cancelled, ct))
             throw new BusinessException($"\"{name}\" şu an açık bir adisyonda var. Hesap kapandıktan sonra silebilirsiniz.");
+        var combos = await db.ComboComponents.Where(c => c.ProductId == id)
+            .Join(db.Products.Where(p => p.DeletedAt == null), c => c.ComboProductId, p => p.Id, (c, p) => p.Name).Distinct().ToListAsync(ct);
+        if (combos.Count > 0)
+            throw new BusinessException($"\"{name}\" şu menü paketlerinde var: {string.Join(", ", combos)}. Önce paketten çıkarın.");
+        await db.Modifiers.Where(m => m.LinkedProductId == id).ExecuteUpdateAsync(s => s.SetProperty(m => m.LinkedProductId, (Guid?)null), ct);
         return await RemoveAsync<Product>(id, $"\"{name}\"", ct, menu: true);
     }
 

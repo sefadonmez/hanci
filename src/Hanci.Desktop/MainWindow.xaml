@@ -13,6 +13,7 @@
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="Views/DialogTemplates.xaml"/>
                 <ResourceDictionary Source="Views/ToolDialogTemplates.xaml"/>
+                <ResourceDictionary Source="Views/StockDialogTemplates.xaml"/>
             </ResourceDictionary.MergedDictionaries>
 
             <!-- Sayfa ViewModel → görünüm eşlemesi -->
@@ -28,6 +29,7 @@
             <DataTemplate DataType="{x:Type vm:KitchenViewModel}"><v:KitchenView/></DataTemplate>
             <DataTemplate DataType="{x:Type vm:ReservationsViewModel}"><v:ReservationsView/></DataTemplate>
             <DataTemplate DataType="{x:Type vm:CallsViewModel}"><v:CallsView/></DataTemplate>
+            <DataTemplate DataType="{x:Type vm:StockViewModel}"><v:StockView/></DataTemplate>
             <DataTemplate DataType="{x:Type vm:UpdateViewModel}"><v:UpdateView/></DataTemplate>
             <DataTemplate DataType="{x:Type vm:ProgressPageViewModel}"><v:ProgressPageView/></DataTemplate>
         </ResourceDictionary>

@@ -27,6 +27,7 @@ public sealed partial class ShellViewModel : ObservableObject
     public ShellViewModel(Session session)
     {
         Session = session;
+        CustomerDisplay = new CustomerDisplayViewModel(session);
         session.Hub.PrintFailed += message => OnUi(() => Toast(message, isError: true, seconds: 10));
         session.Hub.IncomingCall += call => OnUi(() => ShowIncomingCall(call));
         session.Hub.OrderReady += ready => OnUi(() =>
@@ -56,6 +57,8 @@ public sealed partial class ShellViewModel : ObservableObject
     public ObservableCollection<DialogViewModel> Dialogs { get; } = [];
 
     [ObservableProperty] public partial PageViewModel? CurrentPage { get; set; }
+    /// <summary>İkinci monitördeki müşteri ekranının içeriği (ekran kapalıysa da güncellenir, maliyeti yok).</summary>
+    public CustomerDisplayViewModel CustomerDisplay { get; }
     [ObservableProperty] public partial bool IsBusy { get; set; }
     [ObservableProperty] public partial string? ToastMessage { get; set; }
     [ObservableProperty] public partial bool ToastIsError { get; set; }
@@ -74,6 +77,7 @@ public sealed partial class ShellViewModel : ObservableObject
     {
         CurrentPage?.OnHidden();
         CurrentPage = page;
+        CustomerDisplay.Attach(page);
         await RunAsync(page.OnShownAsync);
     }
 

@@ -706,6 +706,10 @@ namespace Hanci.Infrastructure.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("sent_at");
 
+                    b.Property<Guid?>("SourceItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_item_id");
+
                     b.Property<int>("Status")
                         .HasColumnType("integer")
                         .HasColumnName("status");
@@ -797,6 +801,54 @@ namespace Hanci.Infrastructure.Data.Migrations
                         .HasDatabaseName("ix_check_item_modifiers_modifier_id");
 
                     b.ToTable("check_item_modifiers", (string)null);
+                });
+
+            modelBuilder.Entity("Hanci.Domain.Entities.ComboComponent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ComboProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("combo_product_id");
+
+                    b.Property<Guid>("PortionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("portion_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(14, 3)
+                        .HasColumnType("numeric(14,3)")
+                        .HasColumnName("quantity");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.HasKey("Id")
+                        .HasName("pk_combo_components");
+
+                    b.HasIndex("ComboProductId")
+                        .HasDatabaseName("ix_combo_components_combo_product_id");
+
+                    b.HasIndex("PortionId")
+                        .HasDatabaseName("ix_combo_components_portion_id");
+
+                    b.HasIndex("ProductId")
+                        .HasDatabaseName("ix_combo_components_product_id");
+
+                    b.ToTable("combo_components", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_combo_components_not_self", "combo_product_id <> product_id");
+
+                            t.HasCheckConstraint("ck_combo_components_quantity", "quantity > 0");
+                        });
                 });
 
             modelBuilder.Entity("Hanci.Domain.Entities.Customer", b =>
@@ -1157,6 +1209,10 @@ namespace Hanci.Infrastructure.Data.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
 
+                    b.Property<Guid?>("LinkedProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("linked_product_id");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -1186,6 +1242,9 @@ namespace Hanci.Infrastructure.Data.Migrations
 
                     b.HasIndex("GroupId")
                         .HasDatabaseName("ix_modifiers_group_id");
+
+                    b.HasIndex("LinkedProductId")
+                        .HasDatabaseName("ix_modifiers_linked_product_id");
 
                     b.HasIndex("StockItemId")
                         .HasDatabaseName("ix_modifiers_stock_item_id");
@@ -1954,9 +2013,16 @@ namespace Hanci.Infrastructure.Data.Migrations
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
                         .HasColumnName("name");
+
+                    b.Property<decimal>("RecipeYield")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(14, 3)
+                        .HasColumnType("numeric(14,3)")
+                        .HasDefaultValue(1m)
+                        .HasColumnName("recipe_yield");
 
                     b.Property<uint>("RowVersion")
                         .IsConcurrencyToken()
@@ -1973,7 +2039,8 @@ namespace Hanci.Infrastructure.Data.Migrations
 
                     b.HasIndex("Name")
                         .IsUnique()
-                        .HasDatabaseName("ix_stock_items_name");
+                        .HasDatabaseName("ix_stock_items_name")
+                        .HasFilter("deleted_at IS NULL");
 
                     b.ToTable("stock_items", (string)null);
                 });
@@ -2413,6 +2480,34 @@ namespace Hanci.Infrastructure.Data.Migrations
                         .HasConstraintName("fk_check_item_modifiers_modifiers_modifier_id");
                 });
 
+            modelBuilder.Entity("Hanci.Domain.Entities.ComboComponent", b =>
+                {
+                    b.HasOne("Hanci.Domain.Entities.Product", null)
+                        .WithMany("ComboComponents")
+                        .HasForeignKey("ComboProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_combo_components_products_combo_product_id");
+
+                    b.HasOne("Hanci.Domain.Entities.ProductPortion", "Portion")
+                        .WithMany()
+                        .HasForeignKey("PortionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_combo_components_product_portions_portion_id");
+
+                    b.HasOne("Hanci.Domain.Entities.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_combo_components_products_product_id");
+
+                    b.Navigation("Portion");
+
+                    b.Navigation("Product");
+                });
+
             modelBuilder.Entity("Hanci.Domain.Entities.CustomerTransaction", b =>
                 {
                     b.HasOne("Hanci.Domain.Entities.CashSession", null)
@@ -2532,6 +2627,12 @@ namespace Hanci.Infrastructure.Data.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_modifiers_modifier_groups_group_id");
 
+                    b.HasOne("Hanci.Domain.Entities.Product", "LinkedProduct")
+                        .WithMany()
+                        .HasForeignKey("LinkedProductId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_modifiers_products_linked_product_id");
+
                     b.HasOne("Hanci.Domain.Entities.StockItem", "StockItem")
                         .WithMany()
                         .HasForeignKey("StockItemId")
@@ -2539,6 +2640,8 @@ namespace Hanci.Infrastructure.Data.Migrations
                         .HasConstraintName("fk_modifiers_stock_items_stock_item_id");
 
                     b.Navigation("Group");
+
+                    b.Navigation("LinkedProduct");
 
                     b.Navigation("StockItem");
                 });
@@ -2856,6 +2959,8 @@ namespace Hanci.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("Hanci.Domain.Entities.Product", b =>
                 {
+                    b.Navigation("ComboComponents");
+
                     b.Navigation("ModifierGroups");
 
                     b.Navigation("Portions");

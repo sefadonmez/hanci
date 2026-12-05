@@ -7,6 +7,8 @@
   Kullanım:  powershell -ExecutionPolicy Bypass -File Hanci-Paketle.ps1 [-Notlar "Neler değişti"]
   Sürüm numarası Directory.Build.props içindeki <Version>'dan okunur.
   Sürüm notları: -Notlar verilmezse surum-notlari\<sürüm>.txt okunur.
+  Sır taraması (Hanci-SirTarama.ps1) derlemeden önce depoda, kurulum dosyasından önce pakette çalışır;
+  gizli bilgi bulursa paketleme durur.
 
   Gerekenler:
     - .NET SDK, Inno Setup 6 (winget install JRSoftware.InnoSetup)
@@ -36,8 +38,14 @@ $stage = "$root\artifacts\hazirlik"
 $out = "$root\artifacts\yayin\$version"
 function Step($m) { Write-Host "`n=== $m ===" -ForegroundColor Cyan }
 function Check($what) { if ($LASTEXITCODE -ne 0) { throw "$what başarısız (kod $LASTEXITCODE)" } }
+function Scan([string]$folder) {
+    if ($folder) { & "$root\Hanci-SirTarama.ps1" -Klasor $folder } else { & "$root\Hanci-SirTarama.ps1" }
+    if ($LASTEXITCODE -ne 0) { throw "Sır taraması gizli bilgi buldu; paketleme durduruldu. Yukarıdaki dosyalara bakın." }
+}
 
 Step "Hancı $version paketleniyor"
+Step "Sır taraması (depo)"
+Scan ""
 if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 New-Item -ItemType Directory -Force $stage, $out | Out-Null
 
@@ -65,6 +73,9 @@ foreach ($d in 'bin', 'lib', 'share') {
 }
 Copy-Item "$pgsql\server_license.txt" "$stage\pgsql\" -ErrorAction SilentlyContinue
 $global:LASTEXITCODE = 0
+
+Step "Sır taraması (pakete girecek dosyalar)"
+Scan $stage
 
 Step "Kurulum dosyası (Inno Setup)"
 & $iscc /Q "/DAppVersion=$version" "/DSrc=$stage" "/O$out" "$root\installer\Hanci.iss"; Check "Inno Setup"
