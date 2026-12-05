@@ -1,0 +1,3 @@
+﻿• Personel ve Yetkiler: listeden bir personel seçilince sağdaki yetki paneli o kişinin rolünü ve yetkilerini gösterir (önceden hep ilk rol açık kalıyor, yönetici yetkisiz görünüyordu). Panelde o roldeki personel de listelenir.
+• "Rolü Sil" düğmesi artık ekrana tam sığıyor.
+• Yönetim, Kasa ve Raporlar ekranlarındaki geri düğmesi "Ana Menü" yazıyor.

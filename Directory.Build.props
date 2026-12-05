@@ -1,7 +1,7 @@
 ﻿<Project>
   <!-- Tüm projelerin ortak sürümü. Yeni sürüm çıkarırken sadece burası değişir (Hanci-Paketle.ps1 okur). -->
   <PropertyGroup>
-    <Version>1.2.0</Version>
+    <Version>1.2.1</Version>
     <Product>Hancı</Product>
     <Copyright>GPL-3.0 – Hancı katkıcıları</Copyright>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
