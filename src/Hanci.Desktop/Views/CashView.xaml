@@ -7,7 +7,7 @@
         <ResourceDictionary Source="ReportTemplates.xaml"/>
     </UserControl.Resources>
     <DockPanel Margin="16">
-        <Button DockPanel.Dock="Bottom" Content="◀  Masalar" Command="{Binding BackCommand}" HorizontalAlignment="Left" MinWidth="140"/>
+        <Button DockPanel.Dock="Bottom" Content="◀  Ana Menü" Command="{Binding BackCommand}" HorizontalAlignment="Left" MinWidth="140"/>
 
         <Grid>
             <Grid.ColumnDefinitions>

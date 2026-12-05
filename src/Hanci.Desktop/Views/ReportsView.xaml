@@ -6,7 +6,7 @@
     </UserControl.Resources>
 
     <DockPanel Margin="12">
-        <Button DockPanel.Dock="Bottom" Content="◀  Masalar" Command="{Binding BackCommand}" HorizontalAlignment="Left" MinWidth="140"/>
+        <Button DockPanel.Dock="Bottom" Content="◀  Ana Menü" Command="{Binding BackCommand}" HorizontalAlignment="Left" MinWidth="140"/>
         <TabControl>
             <TabItem Header="Gün Raporları">
                 <DockPanel Margin="8">
