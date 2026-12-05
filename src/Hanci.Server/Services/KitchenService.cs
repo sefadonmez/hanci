@@ -39,12 +39,23 @@ public sealed class KitchenService(HanciDbContext db, CurrentUser user, AuditSer
             : q.Where(t => t.ReadyAt == null).OrderBy(t => t.CreatedAt);
         var tickets = await q.Take(100).ToListAsync(ct);
 
-        return tickets.Select(t => new KitchenTicketDto(
+        // İptaller, ekrandaki asıl fişin üzerinde gösterilir (aynı adisyonun fişleri birlikte değerlendirilir)
+        var checkIds = tickets.Select(t => t.CheckId).Distinct().ToList();
+        var related = await db.KitchenTickets.AsNoTracking().Include(t => t.Lines).ThenInclude(l => l.CheckItem)
+            .Where(t => checkIds.Contains(t.CheckId) && t.CreatedAt > now - MaxAge).ToListAsync(ct);
+        var (cancelledByLine, hidden) = KitchenCancelMatch.Match(related.Select(t => new KdsTicket(t.Id, t.StationId, t.Type == TicketType.Cancel, t.CreatedAt, t.ReadyAt,
+            t.Lines.Select(l => new KdsLine(l.Id, l.CheckItem?.SourceItemId ?? l.CheckItemId, l.Text, l.Quantity)).ToList())).ToList());
+
+        return tickets.Where(t => !hidden.Contains(t.Id)).Select(t => new KitchenTicketDto(
             t.Id, t.StationId, t.Station?.Name ?? "", t.Check?.CheckNo ?? 0, Place(t.Check),
             t.Check?.Table is null ? t.Check?.CustomerName : null,
             t.CreatedBy?.FullName ?? "", t.Type == TicketType.Cancel, t.CreatedAt, t.ReadyAt,
-            t.Lines.Select(l => new KitchenLineDto(l.Quantity, l.Text,
-                t.Type == TicketType.New && l.CheckItem?.Status == CheckItemStatus.Cancelled)).ToList(),
+            t.Lines.Select(l =>
+            {
+                var cancelled = t.Type == TicketType.New ? cancelledByLine.GetValueOrDefault(l.Id) : 0;
+                var whole = t.Type == TicketType.New && (l.CheckItem?.Status == CheckItemStatus.Cancelled || cancelled >= l.Quantity);
+                return new KitchenLineDto(l.Quantity, l.Text, whole, whole ? 0 : cancelled);
+            }).ToList(),
             t.Check?.Note)).ToList();
     }
 
@@ -80,5 +91,51 @@ public sealed class KitchenService(HanciDbContext db, CurrentUser user, AuditSer
         audit.Log("Kitchen.Recalled", "KitchenTicket", t.Id);
         await db.SaveChangesAsync(ct);
         await notifier.KitchenChangedAsync();
+    }
+}
+
+public sealed record KdsLine(Guid LineId, Guid Family, string Text, decimal Quantity);
+public sealed record KdsTicket(Guid Id, Guid StationId, bool IsCancel, DateTimeOffset CreatedAt, DateTimeOffset? ReadyAt, IReadOnlyList<KdsLine> Lines);
+
+/// <summary>
+/// İptal fişlerini asıl sipariş fişleriyle eşleştirir (veritabanından bağımsız; birim testlenir).
+/// Aile: kalem bölünse de (kısmi iptal, aktarma) ilk kalemin kimliği. Aynı hazırlama yeri, önce aynı metin aranır.
+/// İptal, asıl fiş hâlâ hazırlanırken geldiyse (henüz "Hazır" denmemiş veya iptalden sonra denmiş) ayrı kart gösterilmez:
+/// iptal asıl fişin üzerinde görünür. Yemek iptalden önce hazırlanmışsa İPTAL FİŞİ kartı ekranda kalır.
+/// </summary>
+public static class KitchenCancelMatch
+{
+    public static (Dictionary<Guid, decimal> CancelledByLine, HashSet<Guid> HiddenCancelTickets) Match(IReadOnlyList<KdsTicket> tickets)
+    {
+        var cancelled = new Dictionary<Guid, decimal>();
+        var hidden = new HashSet<Guid>();
+        var originals = tickets.Where(t => !t.IsCancel).OrderBy(t => t.CreatedAt)
+            .SelectMany(t => t.Lines.Select(l => (Ticket: t, Line: l))).ToList();
+        var left = originals.ToDictionary(o => o.Line.LineId, o => o.Line.Quantity);
+
+        foreach (var cancel in tickets.Where(t => t.IsCancel).OrderBy(t => t.CreatedAt))
+        {
+            var shownOnOriginal = cancel.Lines.Count > 0;
+            foreach (var line in cancel.Lines)
+            {
+                var need = line.Quantity;
+                var candidates = originals.Where(o => o.Line.Family == line.Family && o.Ticket.StationId == cancel.StationId
+                    && o.Ticket.CreatedAt <= cancel.CreatedAt).ToList();
+                // Önce aynı metinli satır (paketin aynı parçası), yoksa aynı ailenin herhangi bir satırı
+                foreach (var o in candidates.Where(o => o.Line.Text == line.Text).Concat(candidates.Where(o => o.Line.Text != line.Text)))
+                {
+                    if (need <= 0) break;
+                    var take = Math.Min(need, left[o.Line.LineId]);
+                    if (take <= 0) continue;
+                    left[o.Line.LineId] -= take;
+                    cancelled[o.Line.LineId] = cancelled.GetValueOrDefault(o.Line.LineId) + take;
+                    need -= take;
+                    if (o.Ticket.ReadyAt is { } ready && ready <= cancel.CreatedAt) shownOnOriginal = false;
+                }
+                if (need > 0) shownOnOriginal = false;
+            }
+            if (shownOnOriginal) hidden.Add(cancel.Id);
+        }
+        return (cancelled, hidden);
     }
 }

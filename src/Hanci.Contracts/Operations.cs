@@ -118,7 +118,8 @@ public sealed record RepeatOrderRequest(Guid SourceCheckId);
 
 // ── Mutfak ekranı (KDS) ──────────────────────────────────────────
 
-public sealed record KitchenLineDto(decimal Quantity, string Text, bool IsCancelled);
+/// <summary>IsCancelled: satırın tamamı iptal. CancelledQuantity: kısmen iptal edilen adet (örn. 2 siparişin 1'i).</summary>
+public sealed record KitchenLineDto(decimal Quantity, string Text, bool IsCancelled, decimal CancelledQuantity = 0);
 public sealed record KitchenTicketDto(Guid Id, Guid StationId, string StationName, int CheckNo, string Place, string? CustomerName,
     string WaiterName, bool IsCancel, DateTimeOffset CreatedAt, DateTimeOffset? ReadyAt, IReadOnlyList<KitchenLineDto> Lines, string? CheckNote);
 public sealed record KitchenStationDto(Guid Id, string Name);
