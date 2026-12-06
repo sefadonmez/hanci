@@ -880,3 +880,21 @@ VALUES ('20261205210052_Asama13', '10.0.15');
 
 COMMIT;
 
+START TRANSACTION;
+ALTER TABLE terminals ADD approved_at timestamp with time zone;
+
+ALTER TABLE terminals ADD key_hash character varying(64);
+
+CREATE UNIQUE INDEX ix_terminals_key_hash ON terminals (key_hash) WHERE key_hash IS NOT NULL;
+
+UPDATE terminals SET approved_at = now() WHERE deleted_at IS NULL;
+
+UPDATE audit_logs SET details_json = jsonb_set(details_json, '{CallerId.Key}', '"gizlendi"'::jsonb)
+WHERE action = 'Settings.Saved' AND jsonb_typeof(details_json) = 'object'
+  AND details_json ? 'CallerId.Key' AND coalesce(details_json->>'CallerId.Key', '') <> '';
+
+INSERT INTO __ef_migrations (migration_id, product_version)
+VALUES ('20261206133448_Asama14', '10.0.15');
+
+COMMIT;
+

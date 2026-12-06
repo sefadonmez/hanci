@@ -1,0 +1,8 @@
+﻿• Patron sayfası: Yönetim > Patron Sayfası. Günün cirosunu, açık hesapları, ödemeleri, iptal ve ikramları telefonunuzdan görürsünüz (sadece okuma, değişiklik yapılamaz). Telefon ve Ana PC'ye ücretsiz Tailscale kurulur; sayfa sadece sizin Tailscale ağınızdaki cihazlardan açılır, internete açık değildir. Ayrı bir şifreyle girilir.
+• Telegram gün sonu: Yönetim > Telegram. Gün kapanınca ciro, ödeme türleri ve iptaller Telegram'dan size mesaj olarak gelir. Bot anahtarı Ana PC'de şifreli saklanır.
+• Güvenlik kontrolü: Yönetim > Güvenlik. Ana PC'de varsayılan PIN, yedek, virüs koruması, güvenlik duvarı, uzak masaüstü, eski dosya paylaşımı (SMB1), Tailscale ayarları gibi maddeleri tarar ve ne yapılması gerektiğini söyler. Hiçbir ayarı kendisi değiştirmez.
+• Yeni cihaz onayı: Ağa yeni bağlanan bir garson PC, siz Yönetim > Yazıcı ve Cihazlar'da "Onayla" diyene kadar giriş yapamaz. Bekleyen cihaz olunca ana menüde uyarı çıkar. Mevcut cihazlarınız onaylı sayılır, bir şey yapmanız gerekmez.
+• Kapatılan cihazın açık oturumu birkaç saniye içinde kapanır.
+• Yanlış PIN kilidi: 5 hatalı denemeden sonraki kilit her seferinde uzar (1, 2, 4 ... en fazla 60 dakika).
+• Yedek ayarlarında yalnızca bu bilgisayardaki klasörler kabul edilir; Caller ID anahtarına da deneme sınırı geldi ve anahtar işlem kaydında gizlenir.
+• Öneri: Müşterilere kasanın bağlı olduğu ağdan ayrı bir misafir Wi-Fi verin.
