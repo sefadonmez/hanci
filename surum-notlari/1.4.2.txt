@@ -1,0 +1,3 @@
+﻿• Tam ekran: Hancı artık tam ekran açılır, görev çubuğu da kapanır.
+• Üst çubuğa, saatin sağına üç düğme eklendi: Küçült (masaüstüne geçer), Pencere / Tam ekran (klavyede F11) ve Kapat (onay sorar).
+• Her bilgisayar seçimini hatırlar: bir bilgisayarı pencere görünümüne alırsanız o bilgisayar sonraki açılışta da pencerede açılır.
