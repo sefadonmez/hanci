@@ -15,6 +15,8 @@ public sealed class HubClient
     public event Action<string>? PrintFailed;
     /// <summary>Ana PC güncellemeye başladı (yeni sürüm numarası).</summary>
     public event Action<string>? ServerUpdating;
+    /// <summary>Ana PC yedekten geri yükleniyor (yedek dosyasının adı).</summary>
+    public event Action<string>? ServerRestoring;
     public event Action<bool>? ConnectionChanged;
     /// <summary>Telefon çalıyor (Caller ID).</summary>
     public event Action<IncomingCallDto>? IncomingCall;
@@ -41,6 +43,7 @@ public sealed class HubClient
         _connection.On(HubEvents.DayChanged, () => DayChanged?.Invoke());
         _connection.On<string>(HubEvents.PrintFailed, m => PrintFailed?.Invoke(m));
         _connection.On<string>(HubEvents.ServerUpdating, v => ServerUpdating?.Invoke(v));
+        _connection.On<string>(HubEvents.ServerRestoring, f => ServerRestoring?.Invoke(f));
         _connection.On<IncomingCallDto>(HubEvents.IncomingCall, c => IncomingCall?.Invoke(c));
         _connection.On(HubEvents.KitchenChanged, () => KitchenChanged?.Invoke());
         _connection.On<OrderReadyDto>(HubEvents.OrderReady, r => OrderReady?.Invoke(r));

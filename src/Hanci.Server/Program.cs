@@ -57,7 +57,9 @@ builder.Services.AddSingleton<PatronService>();
 builder.Services.AddSingleton<DeviceGate>();
 builder.Services.AddSingleton<TelegramService>();
 builder.Services.AddSingleton<Notifier>();
+builder.Services.AddSingleton<OffsiteBackupService>();
 builder.Services.AddSingleton<BackupService>();
+builder.Services.AddSingleton<RestoreService>();
 builder.Services.AddSingleton<UpdateService>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<CurrentUser>();
@@ -143,9 +145,10 @@ app.UsePatronGate(patron);
 app.UseMiddleware<ErrorMiddleware>();
 // Güncelleme kurulurken (yedek alındıktan sonra) yeni kayıt yazılmasın: yazılırsa geri dönüşte kaybolurdu.
 var updates = app.Services.GetRequiredService<UpdateService>();
+var restores = app.Services.GetRequiredService<RestoreService>();
 app.Use(async (ctx, next) =>
 {
-    if (updates.IsInstalling && !HttpMethods.IsGet(ctx.Request.Method) && !HttpMethods.IsHead(ctx.Request.Method))
+    if ((updates.IsInstalling || restores.IsRestoring) && !HttpMethods.IsGet(ctx.Request.Method) && !HttpMethods.IsHead(ctx.Request.Method))
         throw new BusinessException("Sistem güncelleniyor. Birkaç dakika sonra tekrar deneyin.", StatusCodes.Status503ServiceUnavailable);
     await next(ctx);
 });

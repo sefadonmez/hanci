@@ -104,6 +104,7 @@ public sealed partial class AdminViewModel(ShellViewModel shell, int initialTab 
             await LoadQrMenuAsync();
             await LoadPatronAsync();
             await LoadTelegramAsync();
+            await LoadOffsiteAsync();
             LoadCustomerDisplay();
             await LoadCustomersAsync();
         }
@@ -640,7 +641,7 @@ public sealed partial class AdminViewModel(ShellViewModel shell, int initialTab 
         (SettingKeys.BackupTime, "Yedekleme saati", "SS:dd, örn. 04:00"),
         (SettingKeys.BackupKeepDays, "Yedek saklama (gün)", null),
         (SettingKeys.PgDumpPath, "pg_dump yolu", "Boşsa kurulum klasöründe aranır"),
-        (SettingKeys.BackupCopyFolder, "Yedeğin ikinci kopyası", "USB bellek, başka disk veya ağ klasörü (örn. E:\\HanciYedek). Boşsa kopyalanmaz"),
+        (SettingKeys.BackupCopyFolder, "Yedeğin ikinci kopyası", "USB bellek veya ikinci disk (örn. E:\\HanciYedek). Yedek parolası varsa şifreli kopyalanır. Boşsa kopyalanmaz"),
         (SettingKeys.OpenDrawerOnCash, "Nakitte çekmeceyi aç", "1 = nakit ödeme alınınca fiş yazıcısına bağlı para çekmecesi açılır, 0 = kapalı"),
         (SettingKeys.LoyaltyPercent, "Sadakat puanı (%)", "Harcamanın yüzde kaçı puan olur (1 puan = 1 ₺). 0 = kapalı"),
         (SettingKeys.StaffBonusPercent, "Personel primi (%)", "Garsonun satışının yüzdesi; personel raporunda hesaplanır. 0 = yok"),

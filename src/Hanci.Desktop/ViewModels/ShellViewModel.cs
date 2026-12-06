@@ -51,6 +51,12 @@ public sealed partial class ShellViewModel : ObservableObject
             foreach (var dialog in Dialogs.ToList()) dialog.CancelCommand.Execute(null);
             _ = NavigateAsync(new ServerUpdateWaitViewModel(this, version));
         });
+        session.Hub.ServerRestoring += file => OnUi(() =>
+        {
+            if (CurrentPage is ServerUpdateWaitViewModel) return;
+            foreach (var dialog in Dialogs.ToList()) dialog.CancelCommand.Execute(null);
+            _ = NavigateAsync(new ServerUpdateWaitViewModel(this, "", restoringFile: file));
+        });
     }
 
     public Session Session { get; }

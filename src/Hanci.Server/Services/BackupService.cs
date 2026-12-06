@@ -12,13 +12,14 @@ public sealed record BackupResult(string File, long SizeBytes, DateTimeOffset At
 /// pg_dump ile sıkıştırılmış yedek (.backup) alır ve eski yedekleri temizler.
 /// Geri yükleme kurulum/bakım aracından yapılır (çalışan sistemin üstüne yazmamak için).
 /// </summary>
-public sealed class BackupService(IConfiguration config, SettingsService settings, ILogger<BackupService> logger)
+public sealed class BackupService(IConfiguration config, SettingsService settings, OffsiteBackupService offsite, ILogger<BackupService> logger)
 {
     private static readonly SemaphoreSlim Gate = new(1, 1);
     public BackupResult? LastBackup { get; private set; }
     public string? LastError { get; private set; }
 
-    public async Task<BackupResult> RunAsync(CancellationToken ct)
+    /// <param name="sendOffsite">false: güncelleme / geri yükleme öncesi güvenlik yedeği (dış kopyalara gönderilmez).</param>
+    public async Task<BackupResult> RunAsync(CancellationToken ct, bool sendOffsite = true)
     {
         if (!await Gate.WaitAsync(0, ct)) throw new BusinessException("Şu anda zaten bir yedekleme sürüyor.");
         try
@@ -53,7 +54,7 @@ public sealed class BackupService(IConfiguration config, SettingsService setting
             LastBackup = new BackupResult(file, new FileInfo(file).Length, DateTimeOffset.Now);
             LastError = null;
             logger.LogInformation("Yedek alındı: {File}", file);
-            await CopyAsync(file, ct);
+            if (sendOffsite) offsite.Queue(file);
             return LastBackup;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -83,44 +84,6 @@ public sealed class BackupService(IConfiguration config, SettingsService setting
             ?? throw new BusinessException("pg_dump.exe bulunamadı. Ayarlar > Yedekleme > pg_dump yolu girilmeli.");
     }
 
-    public string? CopyError { get; private set; }
-    public DateTimeOffset? LastCopyAt { get; private set; }
-
-    /// <summary>
-    /// İkinci kopya (USB bellek, başka disk): bilgisayarın diski bozulursa yedek de gitmesin. Ağ klasörü kabul edilmez (1.4):
-    /// yedekte tüm veriler var; SYSTEM yetkisiyle başka bilgisayara yazılmasın.
-    /// Kopyalanamazsa (USB takılı değil) yedek yine geçerlidir; hata ekranda gösterilir.
-    /// </summary>
-    private async Task CopyAsync(string file, CancellationToken ct)
-    {
-        var target = (await settings.GetAsync(SettingKeys.BackupCopyFolder, ct)).Trim();
-        if (target.Length == 0) { CopyError = null; return; }
-        if (!SettingsService.IsLocalFolder(target))
-        {
-            CopyError = $"İkinci kopya alınmadı: {target} bu bilgisayarda bir klasör değil. Ağ klasörü yerine USB bellek veya ikinci disk seçin.";
-            return;
-        }
-        try
-        {
-            Directory.CreateDirectory(target);
-            var dest = Path.Combine(target, Path.GetFileName(file));
-            var temp = dest + ".kopyalaniyor";
-            await using (var src = File.OpenRead(file))
-            await using (var dst = File.Create(temp))
-                await src.CopyToAsync(dst, ct);
-            File.Move(temp, dest, overwrite: true);
-            await CleanupAsync(target, ct);
-            CopyError = null;
-            LastCopyAt = DateTimeOffset.Now;
-            logger.LogInformation("Yedeğin kopyası: {File}", dest);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
-        {
-            CopyError = $"İkinci kopya alınamadı ({target}): {ex.Message}";
-            logger.LogWarning(ex, "Yedeğin ikinci kopyası alınamadı: {Target}", target);
-        }
-    }
-
     /// <summary>Klasördeki yedekler (en yeni önce). Program yeniden başlasa da son yedek buradan görünür.</summary>
     public async Task<BackupStatusDto> GetStatusAsync(CancellationToken ct)
     {
@@ -135,7 +98,8 @@ public sealed class BackupService(IConfiguration config, SettingsService setting
                     .Select(f => new BackupFileDto(f.Name, f.Length, new DateTimeOffset(f.LastWriteTimeUtc))).ToList();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { logger.LogWarning(ex, "Yedek klasörü okunamadı."); }
-        return new BackupStatusDto(folder, copy.Length == 0 ? null : copy, files.FirstOrDefault(), LastError, CopyError, LastCopyAt, files);
+        var usb = copy.Length == 0 ? null : await offsite.GetTargetAsync(OffsiteBackupService.UsbTarget, ct);
+        return new BackupStatusDto(folder, copy.Length == 0 ? null : copy, files.FirstOrDefault(), LastError, usb?.LastError, usb?.LastAt, files);
     }
 
     private async Task CleanupAsync(string folder, CancellationToken ct)

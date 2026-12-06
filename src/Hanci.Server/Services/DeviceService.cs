@@ -103,7 +103,16 @@ public sealed class DeviceService(HanciDbContext db, DeviceGate gate, AuditServi
         else
         {
             var byName = await db.Terminals.FirstOrDefaultAsync(x => x.Name == name && x.DeletedAt == null, ct);
-            if (byName is not null)
+            var fromMainPc = http.HttpContext?.Connection.RemoteIpAddress is { } ip && IPAddress.IsLoopback(ip);
+            if (byName is not null && fromMainPc)
+            {
+                // Ana PC'nin kendisi (Windows yeniden kuruldu, yedekten geri yüklendi): kendi kaydını yeni anahtarla geri alır
+                byName.KeyHash = DeviceGate.Hash(newKey = DeviceGate.NewKey());
+                byName.ApprovedAt ??= now;
+                audit.Log("Terminal.Reclaimed", nameof(Terminal), byName.Id, new { byName.Name });
+                t = byName;
+            }
+            else if (byName is not null)
             {
                 // 1.4 öncesinden kalan cihaz: eski kimliğini (bilgisayarında kayıtlı) bilerek anahtarını alır. Adı bilmek yetmez.
                 if (byName.KeyHash is not null || r.TerminalId != byName.Id)

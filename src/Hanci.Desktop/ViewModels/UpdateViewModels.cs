@@ -68,14 +68,17 @@ public sealed partial class ClientUpdateViewModel(ShellViewModel shell, ServerIn
 /// Ana PC güncelleniyor: tüm cihazlar bu ekranda bekler. Ana PC yeniden açılınca bağlantı ekranına dönülür;
 /// sürüm değiştiyse program kendini de günceller.
 /// </summary>
-public sealed partial class ServerUpdateWaitViewModel(ShellViewModel shell, string version) : ProgressPageViewModel(shell)
+/// <param name="restoringFile">Doluysa güncelleme değil, yedekten geri yükleme (sürüm değişmez: Ana PC kapanıp açılınca devam edilir).</param>
+public sealed partial class ServerUpdateWaitViewModel(ShellViewModel shell, string version, string? restoringFile = null) : ProgressPageViewModel(shell)
 {
     private CancellationTokenSource? _cts;
 
     public override async Task OnShownAsync()
     {
-        Heading = "Sistem güncelleniyor";
-        Message = $"Ana PC, Hancı {version} sürümüne güncelleniyor. Bu birkaç dakika sürer; lütfen bilgisayarları kapatmayın.\n"
+        Heading = restoringFile is null ? "Sistem güncelleniyor" : "Yedekten geri yükleniyor";
+        Message = restoringFile is not null
+            ? $"Ana PC'deki veriler yedekten ({restoringFile}) geri yükleniyor. Bu birkaç dakika sürer; lütfen bilgisayarları kapatmayın. Bitince bu ekran kendiliğinden devam eder ve yeniden giriş yapılır."
+            : $"Ana PC, Hancı {version} sürümüne güncelleniyor. Bu birkaç dakika sürer; lütfen bilgisayarları kapatmayın.\n"
                   + "Açık hesaplar korunur. Güncelleme bitince bu ekran kendiliğinden devam eder ve yeniden giriş yapılır.";
         Percent = null;
         await Session.Hub.StopAsync();
@@ -100,7 +103,7 @@ public sealed partial class ServerUpdateWaitViewModel(ShellViewModel shell, stri
             {
                 var info = await Api.GetAsync<ServerInfo>("/api/info");
                 // Ana PC kapanıp açıldı (veya doğrudan yeni sürümle yanıt veriyor): devam
-                if (sawDown || info.Version == version)
+                if (sawDown || (restoringFile is null && info.Version == version))
                 {
                     Message = "Ana PC hazır, bağlanılıyor...";
                     await Task.Delay(TimeSpan.FromSeconds(2), ct);
@@ -112,7 +115,7 @@ public sealed partial class ServerUpdateWaitViewModel(ShellViewModel shell, stri
             catch (TaskCanceledException) { return; }
 
             if (DateTime.UtcNow - started > TimeSpan.FromMinutes(10))
-                Error = "Güncelleme beklenenden uzun sürüyor. Ana PC'nin açık olduğundan emin olun; bu ekran beklemeye devam ediyor.";
+                Error = (restoringFile is null ? "Güncelleme" : "Geri yükleme") + " beklenenden uzun sürüyor. Ana PC'nin açık olduğundan emin olun; bu ekran beklemeye devam ediyor.";
         }
     }
 }

@@ -9,6 +9,7 @@ using Hanci.Guncelleyici;
 // Hancı Güncelleyici. Komutlar:
 //   sunucu <istek.json>        Ana PC güncellemesi (Hancı sunucusu başlatır)
 //   istemci <istek.json>       Bu bilgisayardaki programı yenile (Hancı programı başlatır)
+//   geri-yukle <istek.json>    Veritabanını yedekten geri yükle (Hancı sunucusu başlatır)
 //   anahtar-uret <ozel.pem> <acik.pem>
 //   imzala <ozel.pem> <dosya>                                  → <dosya>.sig
 //   istemci-paketi <program-klasoru> <cikti> <surum> <ozel.pem> → program.zip, program.json(.sig)
@@ -19,6 +20,7 @@ try
     {
         ["sunucu", var request] => await ServerUpdate.RunAsync(Load<ServerUpdateRequest>(request, Json.Default.ServerUpdateRequest)),
         ["istemci", var request] => await ClientUpdate.RunAsync(Load<ClientUpdateRequest>(request, Json.Default.ClientUpdateRequest)),
+        ["geri-yukle", var request] => await Restore.RunAsync(Load<RestoreRequest>(request, Json.Default.RestoreRequest)),
         ["anahtar-uret", var priv, var pub] => Signing.GenerateKeys(priv, pub),
         ["imzala", var priv, var file] => Signing.SignFile(priv, file),
         ["istemci-paketi", var dir, var output, var version, var priv] => Packaging.ClientPackage(dir, output, version, priv),
@@ -52,6 +54,10 @@ namespace Hanci.Guncelleyici
 
     public sealed record UpdateResult(bool Ok, string From, string To, string Message, DateTimeOffset At);
 
+    public sealed record RestoreRequest(string BackupFile, string SafetyBackupFile, string PgBin, string DbName, string DbOwner,
+        string HealthUrl, string Version, string ServiceName, string ResultFile, string LogFile);
+    public sealed record RestoreResult(bool Ok, string Message, DateTimeOffset At);
+
     public sealed record ReleaseManifest(string Version, DateTimeOffset Date, string Notes, string Setup, string Sha256, long Size);
     public sealed record ClientPackageManifest(string Version, string File, string Sha256, long Size);
 
@@ -59,6 +65,8 @@ namespace Hanci.Guncelleyici
     [JsonSerializable(typeof(ServerUpdateRequest))]
     [JsonSerializable(typeof(ClientUpdateRequest))]
     [JsonSerializable(typeof(UpdateResult))]
+    [JsonSerializable(typeof(RestoreRequest))]
+    [JsonSerializable(typeof(RestoreResult))]
     [JsonSerializable(typeof(ReleaseManifest))]
     [JsonSerializable(typeof(ClientPackageManifest))]
     internal sealed partial class Json : JsonSerializerContext;
@@ -167,7 +175,7 @@ namespace Hanci.Guncelleyici
             Proc.Run(log, setup, ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/NOCANCEL", "/GUNCELLEME",
                 $"/LOG={Path.ChangeExtension(setup, ".kurulum.log")}"], TimeSpan.FromMinutes(15));
 
-        private static void StopService(Log log, string name)
+        internal static void StopService(Log log, string name)
         {
             try
             {
@@ -182,7 +190,7 @@ namespace Hanci.Guncelleyici
             catch (System.ServiceProcess.TimeoutException) { log.Write($"{name} 2 dakikada durmadı."); }
         }
 
-        private static async Task<bool> WaitHealthyAsync(Log log, string url, string version, TimeSpan timeout)
+        internal static async Task<bool> WaitHealthyAsync(Log log, string url, string version, TimeSpan timeout)
         {
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
             var until = DateTime.UtcNow + timeout;
@@ -212,15 +220,8 @@ namespace Hanci.Guncelleyici
             try
             {
                 StopService(log, r.ServiceName);
-                var psql = Path.Combine(r.PgBin, "psql.exe");
-                var restore = Path.Combine(r.PgBin, "pg_restore.exe");
-                var db = r.DbName.Replace("\"", "");
-                var owner = r.DbOwner.Replace("\"", "");
-                var t = TimeSpan.FromMinutes(10);
                 // Yeni sürüm tabloları değiştirmiş olabilir: veritabanı tamamen yedekteki hâline döner.
-                if (Proc.Run(log, psql, ["-d", "postgres", "-v", "ON_ERROR_STOP=1", "-c", $"DROP DATABASE IF EXISTS \"{db}\" WITH (FORCE);"], t) != 0
-                    || Proc.Run(log, psql, ["-d", "postgres", "-v", "ON_ERROR_STOP=1", "-c", $"CREATE DATABASE \"{db}\" OWNER \"{owner}\" TEMPLATE template0;"], t) != 0
-                    || Proc.Run(log, restore, ["-d", db, "--no-owner", "--exit-on-error", r.BackupFile], t) != 0)
+                if (!Database.Replace(log, r.PgBin, r.DbName, r.DbOwner, r.BackupFile))
                     return $"VERİTABANI GERİ YÜKLENEMEDİ. Yedek dosyası: {r.BackupFile}. Lütfen destek alın.";
 
                 if (r.PreviousSetupPath is not { } previous || !File.Exists(previous))
@@ -234,6 +235,86 @@ namespace Hanci.Guncelleyici
                 log.Write($"GERİ ALMA HATASI: {ex}");
                 return $"Geri alma başarısız: {ex.Message}. Yedek: {r.BackupFile}";
             }
+        }
+    }
+
+    internal static class Database
+    {
+        /// <summary>Veritabanını siler, boş olarak yeniden açar ve yedeği yükler. Bağlantı bilgileri ortam değişkenlerinden (PGHOST, PGPASSWORD...).</summary>
+        public static bool Replace(Log log, string pgBin, string dbName, string dbOwner, string backupFile)
+        {
+            var psql = Path.Combine(pgBin, "psql.exe");
+            var restore = Path.Combine(pgBin, "pg_restore.exe");
+            var db = dbName.Replace("\"", "");
+            var owner = dbOwner.Replace("\"", "");
+            var t = TimeSpan.FromMinutes(10);
+            return Proc.Run(log, psql, ["-d", "postgres", "-v", "ON_ERROR_STOP=1", "-c", $"DROP DATABASE IF EXISTS \"{db}\" WITH (FORCE);"], t) == 0
+                && Proc.Run(log, psql, ["-d", "postgres", "-v", "ON_ERROR_STOP=1", "-c", $"CREATE DATABASE \"{db}\" OWNER \"{owner}\" TEMPLATE template0;"], t) == 0
+                && Proc.Run(log, restore, ["-d", db, "--no-owner", "--exit-on-error", backupFile], t) == 0;
+        }
+    }
+
+    /// <summary>
+    /// Yedekten geri yükleme. Sunucu dosyayı açmış (şifreliyse), doğrulamış ve şu anki verinin güvenlik yedeğini almış olarak bizi çağırır.
+    /// Yedek yüklenemezse güvenlik yedeği geri konur: veri kaybolmaz.
+    /// </summary>
+    internal static class Restore
+    {
+        public static async Task<int> RunAsync(RestoreRequest r)
+        {
+            var log = new Log(r.LogFile);
+            log.Write($"=== Yedekten geri yükleme: {Path.GetFileName(r.BackupFile)} ===");
+            await Task.Delay(TimeSpan.FromSeconds(3)); // sunucu, isteği yanıtlayabilsin
+
+            bool ok;
+            string message;
+            try
+            {
+                ServerUpdate.StopService(log, r.ServiceName);
+                if (Database.Replace(log, r.PgBin, r.DbName, r.DbOwner, r.BackupFile))
+                {
+                    ok = true;
+                    message = "Veriler yedekteki hâline getirildi.";
+                }
+                else
+                {
+                    ok = false;
+                    log.Write("Yedek yüklenemedi, güvenlik yedeğine dönülüyor...");
+                    message = Database.Replace(log, r.PgBin, r.DbName, r.DbOwner, r.SafetyBackupFile)
+                        ? "Yedek yüklenemedi; veriler geri yükleme öncesi hâlinde bırakıldı."
+                        : $"VERİTABANI GERİ YÜKLENEMEDİ. Güvenlik yedeği: {r.SafetyBackupFile}. Lütfen destek alın.";
+                }
+            }
+            catch (Exception ex)
+            {
+                ok = false;
+                log.Write($"HATA: {ex}");
+                message = $"Geri yükleme hatası: {ex.Message}. Güvenlik yedeği: {r.SafetyBackupFile}";
+            }
+
+            StartService(log, r.ServiceName);
+            if (!await ServerUpdate.WaitHealthyAsync(log, r.HealthUrl, r.Version, TimeSpan.FromMinutes(4)))
+            {
+                ok = false;
+                message += " Sunucu açılmadı; Ana PC'yi yeniden başlatın.";
+            }
+            log.Write(message);
+            File.WriteAllBytes(r.ResultFile, JsonSerializer.SerializeToUtf8Bytes(new RestoreResult(ok, message, DateTimeOffset.Now), Json.Default.RestoreResult));
+            return ok ? 0 : 1;
+        }
+
+        private static void StartService(Log log, string name)
+        {
+            try
+            {
+                using var sc = new System.ServiceProcess.ServiceController(name);
+                if (sc.Status is System.ServiceProcess.ServiceControllerStatus.Running or System.ServiceProcess.ServiceControllerStatus.StartPending) return;
+                log.Write($"{name} başlatılıyor...");
+                sc.Start();
+                sc.WaitForStatus(System.ServiceProcess.ServiceControllerStatus.Running, TimeSpan.FromMinutes(2));
+            }
+            catch (InvalidOperationException ex) { log.Write($"{name} başlatılamadı: {ex.Message}"); }
+            catch (System.ServiceProcess.TimeoutException) { log.Write($"{name} 2 dakikada başlamadı."); }
         }
     }
 

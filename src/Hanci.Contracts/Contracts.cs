@@ -39,6 +39,7 @@ public static class HubEvents
     public const string DayChanged = "DayChanged";
     public const string PrintFailed = "PrintFailed";         // (string message)
     public const string ServerUpdating = "ServerUpdating";   // (string newVersion): Ana PC güncelleniyor
+    public const string ServerRestoring = "ServerRestoring"; // (string fileName): Ana PC yedekten geri yükleniyor
     public const string IncomingCall = "IncomingCall";       // (IncomingCallDto): telefon çalıyor (Caller ID)
     public const string KitchenChanged = "KitchenChanged";   // mutfak ekranı fişleri değişti
     public const string OrderReady = "OrderReady";           // (OrderReadyDto): mutfak "hazır" dedi
@@ -233,7 +234,7 @@ public static class SettingKeys
     public const string PrinterCodeTable = "Printing.CodeTable";
     /// <summary>Yeni sürümlerin arandığı adres (surum.json'un bulunduğu klasör/URL). Boşsa otomatik kontrol yapılmaz.</summary>
     public const string UpdateUrl = "Update.Url";
-    /// <summary>Yedeğin ikinci kopyası (USB bellek, başka disk, ağ klasörü). Boşsa kopyalanmaz.</summary>
+    /// <summary>Yedeğin ikinci kopyası (USB bellek, başka disk). Yedek parolası varsa şifreli kopyalanır. Boşsa kopyalanmaz.</summary>
     public const string BackupCopyFolder = "Backup.CopyFolder";
     /// <summary>"1": nakit ödeme alınınca fiş yazıcısına bağlı para çekmecesi açılır.</summary>
     public const string OpenDrawerOnCash = "Printing.OpenDrawerOnCash";

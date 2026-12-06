@@ -823,7 +823,7 @@
                         <Button Content="Ayarları Kaydet" Command="{Binding SaveSettingsCommand}" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left" MinWidth="200" Margin="0,8,0,0"/>
 
                         <TextBlock Text="Yedekleme" Style="{StaticResource Title}" Margin="0,24,0,4"/>
-                        <TextBlock Text="Ana PC her gün ayarlanan saatte otomatik yedek alır. Yedek klasörünü harici diske veya bulut klasörüne (OneDrive, Google Drive) ayarlamanız önerilir."
+                        <TextBlock Text="Ana PC her gün ayarlanan saatte otomatik yedek alır. NAS, bulut ve USB kopyaları, şifreleme ve geri yükleme: Yedek Koruma sekmesi."
                                    Style="{StaticResource Muted}" TextWrapping="Wrap" TextTrimming="None"/>
                         <TextBlock Text="{Binding BackupStatus}" Margin="0,6,0,0" TextWrapping="Wrap" TextTrimming="None" FontWeight="SemiBold">
                             <TextBlock.Style>
@@ -1142,6 +1142,197 @@
                         </ItemsControl>
                     </ScrollViewer>
                 </DockPanel>
+            </TabItem>
+            <TabItem Header="Yedek Koruma" Visibility="{Binding CanSettings, Converter={StaticResource BoolToVis}}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="8" MaxWidth="920" HorizontalAlignment="Left">
+                        <TextBlock Text="Yedek Koruma" Style="{StaticResource Title}"/>
+                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" TextTrimming="None"
+                                   Text="Fidye yazılımı bilgisayardaki her şeyi, takılı USB diskler ve ağ klasörleri dahil, şifreleyebilir. Yedeği gizlemek korumaz; korunan yedek, Ana PC'nin SİLEMEDİĞİ bir yerdeki yedektir. Hancı her gece aldığı yedeği aşağıdaki yerlere parolayla şifreleyip gönderir ve oralardan hiçbir dosyayı silmez (USB ve bulutta sadece saklama süresi dolanları siler)."/>
+
+                        <Border Background="#FFFBEB" BorderBrush="#F59E0B" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,10,0,0"
+                                Visibility="{Binding OffIsMainPc, Converter={StaticResource InvBoolToVis}}">
+                            <TextBlock TextWrapping="Wrap" TextTrimming="None" FontWeight="SemiBold"
+                                       Text="Bu ayarlar ve geri yükleme sadece Ana PC'nin başından değiştirilebilir. Buradan sadece durumu görebilirsiniz."/>
+                        </Border>
+
+                        <!-- 1. Parola -->
+                        <TextBlock Text="1. Yedek parolası" FontWeight="SemiBold" FontSize="17" Margin="0,18,0,2"/>
+                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" TextTrimming="None"
+                                   Text="Dışarı giden her yedek bu parolayla şifrelenir: dosya çalınsa bile açılamaz. Parolayı kâğıda yazıp Ana PC'den ayrı bir yerde saklayın; Ana PC giderse yedeği açmanın tek yolu budur. En az 10 karakter."/>
+                        <Grid Margin="0,6,0,0" IsEnabled="{Binding OffIsMainPc}">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="220"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Yeni yedek parolası" FontWeight="SemiBold"/>
+                            </StackPanel>
+                            <PasswordBox x:Name="OffsitePasswordBox" Grid.Column="1" PasswordChanged="OffsitePasswordBox_PasswordChanged" Margin="0,4" VerticalContentAlignment="Center"
+                                         ToolTip="Boş bırakırsanız kayıtlı parola değişmez"/>
+                            <TextBlock Grid.Row="1" Text="Parola (tekrar)" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <PasswordBox x:Name="OffsitePasswordBox2" Grid.Row="1" Grid.Column="1" PasswordChanged="OffsitePasswordBox_PasswordChanged" Margin="0,4" VerticalContentAlignment="Center"/>
+                        </Grid>
+                        <TextBlock Text="{Binding OffPasswordStatus}" Style="{StaticResource Muted}" TextWrapping="Wrap" TextTrimming="None" Margin="220,2,0,0"/>
+
+                        <!-- 2. NAS -->
+                        <TextBlock Text="2. NAS (önerilen, en sağlam koruma)" FontWeight="SemiBold" FontSize="17" Margin="0,18,0,2"/>
+                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" TextTrimming="None"
+                                   Text="Yedek NAS'a SFTP ile gönderilir. NAS'ta Hancı için açılan kullanıcının dosya SİLME izni olmazsa, Ana PC ele geçirilse bile NAS'taki eski yedeklere dokunulamaz. NAS'ın anlık görüntü (snapshot) özelliği ikinci kilittir."/>
+                        <Expander Header="NAS nasıl kurulur? (Synology / QNAP, bir kerelik)" Margin="0,8,0,4">
+                            <TextBlock TextWrapping="Wrap" TextTrimming="None" Margin="8,6,0,0" LineHeight="22"
+                                       Text="1. NAS'ta &quot;HanciYedek&quot; adında bir paylaşılan klasör açın.&#x0a;2. &quot;hanci&quot; adında yeni bir kullanıcı açın: yönetici OLMASIN, sadece bu klasöre erişsin, güçlü ve başka yerde kullanılmayan bir şifresi olsun. Uygulama izinlerinde yalnızca SFTP açık kalsın.&#x0a;3. SFTP'yi açın. Synology: Denetim Masası › Dosya Hizmetleri › FTP › &quot;SFTP hizmetini etkinleştir&quot;. QNAP: Denetim Paneli › Ağ ve Dosya Hizmetleri › Telnet / SSH › &quot;SFTP'ye izin ver&quot;. (Menü adları sürüme göre biraz farklı olabilir.)&#x0a;4. HanciYedek klasörünün izinlerinde hanci kullanıcısına okuma, dosya oluşturma ve yazma izni verin; &quot;Sil&quot; ve &quot;Alt klasörleri ve dosyaları sil&quot; izinlerini VERMEYİN (Synology: klasör › Düzenle › İzinler › Gelişmiş izinler).&#x0a;5. Anlık görüntüyü açın: Synology &quot;Snapshot Replication&quot;, QNAP &quot;Anlık Görüntü&quot;. Örneğin her gece, 30 gün saklasın. &quot;Değiştirilemez (immutable)&quot; seçeneği varsa açın.&#x0a;6. Aşağıya NAS'ın adresini, kullanıcıyı, şifreyi ve klasörü girin, Kaydet'e, sonra &quot;Bağlantıyı Test Et&quot;e basın. Test, hesabın dosya silip silemediğini söyler.&#x0a;&#x0a;Önemli: NAS'ın YÖNETİCİ şifresini Ana PC'de kaydetmeyin, NAS'ı Ana PC'nin tarayıcısından yönetmeyin; fidye yazılımı oradan NAS'a da ulaşabilir. NAS'ı internete açmayın."/>
+                        </Expander>
+                        <Grid Margin="0,6,0,0" IsEnabled="{Binding OffIsMainPc}">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="220"/><ColumnDefinition Width="*"/><ColumnDefinition Width="90"/><ColumnDefinition Width="90"/></Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                            <CheckBox Grid.ColumnSpan="4" IsChecked="{Binding OffSftpEnabled}" Margin="0,4,0,8">
+                                <TextBlock Text="Yedeği NAS'a da gönder (SFTP)"/>
+                            </CheckBox>
+                            <TextBlock Grid.Row="1" Text="NAS adresi" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding OffSftpHost, UpdateSourceTrigger=PropertyChanged}" Margin="0,4" ToolTip="Örn. 192.168.1.20 veya nas.local"/>
+                            <TextBlock Grid.Row="1" Grid.Column="2" Text="Port" FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,8,0"/>
+                            <TextBox Grid.Row="1" Grid.Column="3" Text="{Binding OffSftpPort, UpdateSourceTrigger=PropertyChanged}" Margin="0,4"/>
+                            <TextBlock Grid.Row="2" Text="Kullanıcı adı" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <TextBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="3" Text="{Binding OffSftpUser, UpdateSourceTrigger=PropertyChanged}" Margin="0,4"/>
+                            <StackPanel Grid.Row="3" VerticalAlignment="Center">
+                                <TextBlock Text="Şifre" FontWeight="SemiBold"/>
+                                <TextBlock Text="{Binding OffSftpPasswordStatus}" Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" TextTrimming="None"/>
+                            </StackPanel>
+                            <PasswordBox x:Name="SftpPasswordBox" Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="3" PasswordChanged="SftpPasswordBox_PasswordChanged" Margin="0,4"
+                                         VerticalContentAlignment="Center" ToolTip="Boş bırakırsanız kayıtlı şifre değişmez"/>
+                            <TextBlock Grid.Row="4" Text="NAS'taki klasör" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <TextBox Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="3" Text="{Binding OffSftpFolder, UpdateSourceTrigger=PropertyChanged}" Margin="0,4" ToolTip="Örn. /HanciYedek"/>
+                        </Grid>
+                        <WrapPanel Margin="220,4,0,0" IsEnabled="{Binding OffIsMainPc}">
+                            <Button Content="Bağlantıyı Test Et" Command="{Binding TestSftpCommand}" Style="{StaticResource AccentButton}" MinWidth="180" Margin="0,0,8,8"
+                                    ToolTip="Önce Kaydet'e basın. Bağlanır, deneme dosyası yazar, silmeyi ve üzerine yazmayı dener."/>
+                            <Button Content="Kimliği Sıfırla" Command="{Binding ResetSftpFingerprintCommand}" MinWidth="160" Margin="0,0,8,8"
+                                    ToolTip="Sadece NAS'ı değiştirdiyseniz veya sıfırladıysanız"/>
+                        </WrapPanel>
+                        <TextBlock Text="{Binding OffSftpStatus}" TextWrapping="Wrap" TextTrimming="None" FontWeight="SemiBold" Margin="220,0,0,0"
+                                   Visibility="{Binding OffSftpStatus, Converter={StaticResource HasValueToVis}}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="#047857"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding OffSftpBad}" Value="True"><Setter Property="Foreground" Value="#B45309"/></DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+
+                        <!-- 3. Bulut -->
+                        <TextBlock Text="3. Bulut klasörü (OneDrive, Google Drive, Yandex Disk)" FontWeight="SemiBold" FontSize="17" Margin="0,18,0,2"/>
+                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" TextTrimming="None"
+                                   Text="Bulut programının bu bilgisayardaki klasörüne şifreli yedek yazılır, gerisini bulut programı yükler. Hancı'da hiçbir bulut şifresi saklanmaz. Fidye yazılımı bu klasörü de şifreleyebilir; ama OneDrive, Google Drive ve Yandex eski sürümleri bir süre saklar (OneDrive'da &quot;Fidye yazılımından kurtarma&quot;). Google Drive'da Ayarlar › &quot;Dosyaları yansıt&quot; seçilmeli."/>
+                        <DockPanel Margin="0,6,0,0" IsEnabled="{Binding OffIsMainPc}">
+                            <Button DockPanel.Dock="Right" Content="Klasörleri Bul" Command="{Binding FindCloudFoldersCommand}" MinWidth="150" Margin="8,4,0,4"/>
+                            <TextBlock Text="Bulut klasörü" FontWeight="SemiBold" Width="220" VerticalAlignment="Center"/>
+                            <TextBox Text="{Binding OffCloudFolder, UpdateSourceTrigger=PropertyChanged}" Margin="0,4" ToolTip="Boş: buluta gönderilmez"/>
+                        </DockPanel>
+                        <ItemsControl ItemsSource="{Binding OffCloudFolders}" Margin="220,0,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="#E7E1D8" BorderThickness="0,0,0,1" Padding="0,6">
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Content="Bunu Kullan" MinHeight="34" Padding="12,0"
+                                                    Command="{Binding DataContext.UseCloudFolderCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"/>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Provider}" FontWeight="SemiBold"/>
+                                                <TextBlock Text="{Binding Path}" Style="{StaticResource Muted}" FontSize="12"/>
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <!-- 4. USB -->
+                        <TextBlock Text="4. USB / ikinci disk" FontWeight="SemiBold" FontSize="17" Margin="0,18,0,2"/>
+                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" TextTrimming="None"
+                                   Text="Klasörü Ayarlar ve Yedek sekmesindeki &quot;Yedeğin ikinci kopyası&quot; alanından seçin. Takılı duran disk de şifrelenebilir: İKİ disk alıp haftada bir değiştirin, biri hep evde dursun. Hancı hangi diskin takıldığını izler ve hep aynı disk takılıysa uyarır."/>
+                        <TextBlock Text="{Binding OffUsbRotation}" TextWrapping="Wrap" TextTrimming="None" Margin="0,4,0,0"
+                                   Visibility="{Binding OffUsbRotation, Converter={StaticResource HasValueToVis}}"/>
+
+                        <WrapPanel Margin="0,16,0,0" IsEnabled="{Binding OffIsMainPc}">
+                            <Button Content="Kaydet" Command="{Binding SaveOffsiteCommand}" Style="{StaticResource PrimaryButton}" MinWidth="180" Margin="0,0,8,8"/>
+                        </WrapPanel>
+
+                        <!-- Durum -->
+                        <TextBlock Text="Son gönderimler" FontWeight="SemiBold" FontSize="17" Margin="0,12,0,4"/>
+                        <TextBlock Text="Henüz dış yedek yeri yok. Yedekler sadece bu bilgisayarda." Style="{StaticResource Muted}"
+                                   Visibility="{Binding OffTargets.Count, Converter={StaticResource NoValueToVis}}"/>
+                        <ItemsControl ItemsSource="{Binding OffTargets}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border x:Name="Box" BorderThickness="4,1,1,1" CornerRadius="6" Padding="12,8" Margin="0,0,0,6" Background="White" BorderBrush="#A7F3D0">
+                                        <StackPanel>
+                                            <TextBlock FontWeight="SemiBold">
+                                                <Run Text="{Binding Name, Mode=OneWay}"/><Run Text=" · " Foreground="#6B7280"/><Run Text="{Binding Where, Mode=OneWay}" Foreground="#6B7280"/>
+                                            </TextBlock>
+                                            <TextBlock Text="{Binding LastAt, StringFormat='Son kopya: {0:dd.MM.yyyy HH:mm}', TargetNullValue='Henüz kopya gönderilmedi (sonraki yedekte)'}"/>
+                                            <TextBlock Text="{Binding LastError}" Foreground="{StaticResource DangerBrush}" TextWrapping="Wrap" TextTrimming="None"
+                                                       Visibility="{Binding LastError, Converter={StaticResource HasValueToVis}}"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding LastError, Converter={StaticResource HasValueToVis}}" Value="Visible">
+                                            <Setter TargetName="Box" Property="BorderBrush" Value="#DC2626"/>
+                                            <Setter TargetName="Box" Property="Background" Value="#FEF2F2"/>
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <!-- Geri yükleme -->
+                        <Border Background="#FEF2F2" BorderBrush="#FCA5A5" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,24,0,8">
+                            <StackPanel>
+                                <TextBlock Text="Yedekten Geri Yükle" FontWeight="SemiBold" FontSize="18"/>
+                                <TextBlock TextWrapping="Wrap" TextTrimming="None" Margin="0,4,0,0"
+                                           Text="Bilgisayar bozulduysa, fidye yazılımı bulaştıysa veya yeni bilgisayara geçiyorsanız: Windows'u temizleyin, Hancı'yı kurun, yönetici olarak girip buradan yedeği seçin. Tüm veriler yedeğin alındığı ana döner; o andan sonraki kayıtlar kaybolur. Şu anki verinin güvenlik yedeği önce alınır ve geri yükleme başarısız olursa ona dönülür."/>
+                                <TextBlock Text="{Binding RestoreStatus}" TextWrapping="Wrap" TextTrimming="None" FontWeight="SemiBold" Margin="0,8,0,0"
+                                           Visibility="{Binding RestoreStatus, Converter={StaticResource HasValueToVis}}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding RestoreLastFailed}" Value="True"><Setter Property="Foreground" Value="{StaticResource DangerBrush}"/></DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <StackPanel IsEnabled="{Binding RestoreCanRun}" Margin="0,8,0,0">
+                                    <ListBox ItemsSource="{Binding RestoreCandidates}" SelectedItem="{Binding RestoreSelected}" MaxHeight="220" Background="White">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Orientation="Horizontal" Margin="2,4">
+                                                    <TextBlock Text="{Binding At, StringFormat='{}{0:dd.MM.yyyy HH:mm}'}" FontWeight="SemiBold" Width="140"/>
+                                                    <TextBlock Text="{Binding Source}" Width="170"/>
+                                                    <TextBlock Text="🔒 şifreli" Width="90" Foreground="#047857" Visibility="{Binding Encrypted, Converter={StaticResource BoolToVis}}"/>
+                                                    <TextBlock Text="{Binding Path}" Style="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                    <WrapPanel Margin="0,8,0,0">
+                                        <Button Content="Dosya Seç..." Command="{Binding BrowseRestoreFileCommand}" MinWidth="150" Margin="0,0,8,8"
+                                                ToolTip="USB diskteki veya başka bir klasördeki .backup / .hyedek dosyası"/>
+                                        <Button Content="Listeyi Yenile" Command="{Binding RefreshRestoreCommand}" MinWidth="150" Margin="0,0,8,8"/>
+                                    </WrapPanel>
+                                    <TextBlock Text="{Binding RestoreSelectedText}" TextWrapping="Wrap" TextTrimming="None" FontWeight="SemiBold"/>
+                                    <Grid Margin="0,8,0,0">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="220"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                                        <TextBlock Text="Yedek parolası (şifreliyse)" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <PasswordBox x:Name="RestorePasswordBox" Grid.Column="1" PasswordChanged="RestorePasswordBox_PasswordChanged" Margin="0,4" VerticalContentAlignment="Center"/>
+                                        <TextBlock Grid.Row="1" Text="Onay: GERİ YÜKLE yazın" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding RestoreConfirm, UpdateSourceTrigger=PropertyChanged}" Margin="0,4"/>
+                                    </Grid>
+                                    <Button Content="Yedekten Geri Yükle" Command="{Binding RestoreCommand}" Style="{StaticResource DangerButton}" HorizontalAlignment="Left" MinWidth="220" Margin="220,8,0,0"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
             </TabItem>
         </TabControl>
     </DockPanel>

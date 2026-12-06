@@ -96,7 +96,7 @@ Tablo şemasının tam SQL hâli: [schema.sql](schema.sql) (migration'dan otomat
 | Tablo | Açıklama |
 |---|---|
 | `audit_logs` | **İşlem kaydı**: kim, ne zaman, hangi cihazdan, ne yaptı (detay JSON) |
-| `settings` | Restoran adı, servis ücreti %, kuver, fiş başlığı, yedek klasörü… `QrMenu.*` anahtarları QR menü ayarlarıdır *(v1.3)*; GitHub erişim anahtarı Windows DPAPI ile şifreli saklanır ve hiçbir ekrana geri gönderilmez. `Patron.Enabled` / `Patron.PasswordHash`: patron sayfası *(v1.4)*; şifre PBKDF2 ile tuzlanıp saklanır. `Telegram.*`: gün sonu mesajı *(v1.4)*; bot anahtarı DPAPI ile şifreli |
+| `settings` | Restoran adı, servis ücreti %, kuver, fiş başlığı, yedek klasörü… `QrMenu.*` anahtarları QR menü ayarlarıdır *(v1.3)*; GitHub erişim anahtarı Windows DPAPI ile şifreli saklanır ve hiçbir ekrana geri gönderilmez. `Patron.Enabled` / `Patron.PasswordHash`: patron sayfası *(v1.4)*; şifre PBKDF2 ile tuzlanıp saklanır. `Telegram.*`: gün sonu mesajı *(v1.4)*; bot anahtarı DPAPI ile şifreli. `Offsite.*`: yedek koruma *(v1.4.1)*; yedek parolası ve NAS şifresi DPAPI ile şifreli, `Offsite.Sftp.Fingerprint` NAS'ın SSH parmak izi, `Offsite.State` son gönderimler, `Offsite.UsbSeen` takılan USB disklerin seri numaraları |
 
 ### 9. Müşteri hesabı, arama, rezervasyon, mesai *(v1.2)*
 | Tablo | Açıklama |

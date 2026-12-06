@@ -81,13 +81,31 @@ public partial class AdminView : UserControl
         // GitHub anahtarı: PasswordBox bağlanamaz; değeri sadece görünüm modeline iletilir, kayıttan sonra kutu temizlenir
         DataContextChanged += (_, e) =>
         {
-            if (e.OldValue is ViewModels.AdminViewModel old) { old.QrTokenCleared -= ClearQrToken; old.PatronPasswordCleared -= ClearPatronPassword; old.TgTokenCleared -= ClearTgToken; }
-            if (e.NewValue is ViewModels.AdminViewModel vm) { vm.QrTokenCleared += ClearQrToken; vm.PatronPasswordCleared += ClearPatronPassword; vm.TgTokenCleared += ClearTgToken; }
+            if (e.OldValue is ViewModels.AdminViewModel old) { old.QrTokenCleared -= ClearQrToken; old.PatronPasswordCleared -= ClearPatronPassword; old.TgTokenCleared -= ClearTgToken; old.OffsitePasswordsCleared -= ClearOffsitePasswords; }
+            if (e.NewValue is ViewModels.AdminViewModel vm) { vm.QrTokenCleared += ClearQrToken; vm.PatronPasswordCleared += ClearPatronPassword; vm.TgTokenCleared += ClearTgToken; vm.OffsitePasswordsCleared += ClearOffsitePasswords; }
         };
     }
 
     private void ClearQrToken() => QrTokenBox.Clear();
     private void ClearTgToken() => TgTokenBox.Clear();
+    private void ClearOffsitePasswords() { OffsitePasswordBox.Clear(); OffsitePasswordBox2.Clear(); SftpPasswordBox.Clear(); RestorePasswordBox.Clear(); }
+
+    private void OffsitePasswordBox_PasswordChanged(object sender, System.Windows.RoutedEventArgs e)
+    {
+        if (DataContext is not ViewModels.AdminViewModel vm) return;
+        vm.OffNewPassword = OffsitePasswordBox.Password;
+        vm.OffNewPassword2 = OffsitePasswordBox2.Password;
+    }
+
+    private void SftpPasswordBox_PasswordChanged(object sender, System.Windows.RoutedEventArgs e)
+    {
+        if (DataContext is ViewModels.AdminViewModel vm) vm.OffNewSftpPassword = SftpPasswordBox.Password;
+    }
+
+    private void RestorePasswordBox_PasswordChanged(object sender, System.Windows.RoutedEventArgs e)
+    {
+        if (DataContext is ViewModels.AdminViewModel vm) vm.RestorePassword = RestorePasswordBox.Password;
+    }
 
     private void TgTokenBox_PasswordChanged(object sender, System.Windows.RoutedEventArgs e)
     {

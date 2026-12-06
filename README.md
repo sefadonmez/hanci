@@ -20,7 +20,7 @@ Windows masaüstü (WPF) · .NET 10 · PostgreSQL
 - Yönetici onaylı iptal ve ikram, tüm işlemlerin kaydı
 - Kasa açılış/kapanış, gider defteri, para çekmecesi, gün sonu raporu
 - Personel mesaisi, personel / yoğunluk raporları
-- Otomatik yedekleme (USB / ikinci diske kopya), KVKK araçları
+- Otomatik yedekleme; şifreli dış kopyalar (NAS, bulut klasörü, USB) ve yedekten geri yükleme, KVKK araçları
 - Birden fazla bilgisayar: **Ana PC** (sunucu) + **Garson PC'leri** + **Mutfak ekranı**
 
 Sürüm notları: [surum-notlari](surum-notlari)
@@ -139,16 +139,37 @@ Mesajlar Telegram'ın sunucularından geçer; satış rakamlarınızı orada ist
 
 ## Güvenlik kontrolü
 
-Yönetim > **Güvenlik** > **Kontrol Et**: ilk kurulum PIN'i ve kolay PIN'ler, yönetici sayısı, hatalı giriş denemeleri, yedek ve ikinci kopyası,
+Yönetim > **Güvenlik** > **Kontrol Et**: ilk kurulum PIN'i ve kolay PIN'ler, yönetici sayısı, hatalı giriş denemeleri, yedek, yedek şifreleme, dış kopyalar ve fidye yazılımına karşı koruma,
 Windows güvenlik duvarı, Uzak Masaüstü, antivirüs, SMB1, otomatik Windows oturumu, onay bekleyen cihazlar, Tailscale Funnel,
 veritabanının ağa açık olup olmadığı, Hancı sürümü, patron sayfası ve Telegram.
 Kontrol sadece bakar; hiçbir ayarı kendiliğinden değiştirmez. Her bulgu için ne yapılacağı yazılır.
+
+## Yedek koruma (fidye yazılımına karşı)
+
+Fidye yazılımı bilgisayardaki her şeyi (takılı USB diskler ve ağ klasörleri dahil) şifreleyebilir ve bulduğu yedekleri siler.
+Yedeği gizlemek bu yüzden korumaz: korunan yedek, **Ana PC'nin silemediği** bir yerdeki yedektir.
+Yönetim > **Yedek Koruma** sekmesi (ayarlar sadece Ana PC'nin başından değiştirilebilir):
+
+- **Yedek parolası**: dışarı giden her kopya AES-256-GCM ile şifrelenir (`.hyedek`; anahtar parola + PBKDF2-SHA256, 600.000 tur).
+  Dosya çalınsa bile açılamaz; değiştirilmiş veya yarım kalmış dosya geri yüklenmeden önce fark edilir.
+  Parolayı kâğıda yazıp Ana PC'den ayrı saklayın: Ana PC giderse yedeği açmanın tek yolu odur.
+- **NAS (SFTP, önerilen)**: Hancı için açılan NAS kullanıcısının **silme izni olmamalı**; NAS'ta anlık görüntü (snapshot) açık olmalı.
+  "Bağlantıyı Test Et" deneme dosyası yazar, silmeyi ve üzerine yazmayı dener ve sonucu söyler. NAS'ın kimliği (SSH parmak izi)
+  ilk bağlantıda kaydedilir; değişirse bağlanılmaz. Hancı NAS'ta hiçbir dosyayı silmez. Kurulum adımları sekmede yazılıdır.
+- **Bulut klasörü**: OneDrive, Google Drive ("Dosyaları yansıt" modu), Yandex Disk veya Dropbox'ın bu bilgisayardaki klasörü.
+  Hancı'da bulut şifresi saklanmaz. Bulut eski sürümleri bir süre sakladığı için fidye yazılımına karşı ikinci yol olur.
+- **USB / ikinci disk**: takılı duran disk de şifrelenir. İki disk alıp haftada bir değiştirin; Hancı hep aynı disk takılıysa uyarır.
+- **Yedekten geri yükle**: Windows'u temizleyin, Hancı'yı kurun, yönetici olarak girip yedeği seçin (şifreliyse parolasını girin).
+  Önce dosyanın Hancı yedeği ve bu sürümle uyumlu olduğu kontrol edilir, şu anki verinin güvenlik yedeği alınır;
+  geri yükleme başarısız olursa veriler o güvenlik yedeğine döner.
+
 ## Güvenlik
 
 - **Yeni cihaz onayı**: ağa giren bir bilgisayar / tablet, yönetici Ana PC'de Yönetim > Yazıcı ve Cihazlar'dan **Onayla** demeden PIN ile giriş yapamaz
   (Ana PC'nin kendisi hariç). Müşteri Wi-Fi'sindeki bir telefon PIN deneyemez. Bekleyen cihaz ana menüde uyarı olarak görünür.
 - PIN deneme kilidi her seferinde uzar (1, 2, 4 ... 60 dakika). Kapatılan personelin veya cihazın oturumu en geç 10 saniyede düşer.
 - Sunucu SYSTEM yetkisiyle çalıştığı için yedek klasörü ve pg_dump yolu sadece bu bilgisayardaki yerel yollar olabilir (ağ paylaşımı kabul edilmez).
+- Yedeğin dışarı gönderileceği yerler (NAS, bulut) ve yedekten geri yükleme sadece Ana PC'nin başından değiştirilebilir: yönetici PIN'ini ele geçiren biri yedeği başka yere yönlendiremez, eski bir yedeği yükleyip kayıtları silemez.
 - Caller ID anahtarına da deneme kilidi uygulanır; anahtar işlem kaydına açık yazılmaz.
 - Yönetim > **Güvenlik** sekmesi bu bilgisayarın durumunu tarar (bkz. Güvenlik kontrolü).
 

@@ -290,7 +290,7 @@ public sealed class UpdateService(
             Phase = UpdatePhaseDto.Installing; // bundan sonra yazma istekleri reddedilir
             try
             {
-                var backupResult = await backup.RunAsync(ct);
+                var backupResult = await backup.RunAsync(ct, sendOffsite: false);
 
                 var runDir = Path.Combine(Folder, "calisan");
                 Directory.CreateDirectory(runDir);
@@ -406,7 +406,7 @@ public sealed class UpdateService(
 }
 
 /// <summary>Güncellemenin sonucunu işler; günde bir yeni sürüm kontrolü yapar (açılıştan 2 dk sonra ilk kontrol).</summary>
-public sealed class UpdateWorker(UpdateService updates) : BackgroundService
+public sealed class UpdateWorker(UpdateService updates, RestoreService restores) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -414,6 +414,7 @@ public sealed class UpdateWorker(UpdateService updates) : BackgroundService
         while (!stoppingToken.IsCancellationRequested)
         {
             await updates.ProcessResultAsync(stoppingToken);
+            await restores.ProcessResultAsync(stoppingToken);
             if (DateTime.UtcNow >= firstCheck && updates.ShouldAutoCheck && updates.Phase is UpdatePhaseDto.Idle or UpdatePhaseDto.Ready)
                 await updates.CheckAsync(stoppingToken);
             await Task.Delay(TimeSpan.FromSeconds(15), stoppingToken);

@@ -11,7 +11,7 @@ namespace Hanci.Server.Services;
 /// Güvenlik kontrolü: Ana PC'de çalışır, sadece okur (Windows kayıt defteri, veritabanı ayarları, Hancı ayarları).
 /// Hiçbir ayarı kendiliğinden değiştirmez; her bulgu için ne yapılacağını yazar.
 /// </summary>
-public sealed class SecurityCheckService(HanciDbContext db, BackupService backup, UpdateService updates, PatronService patron,
+public sealed class SecurityCheckService(HanciDbContext db, BackupService backup, OffsiteBackupService offsite, UpdateService updates, PatronService patron,
     TelegramService telegram, ILogger<SecurityCheckService> logger)
 {
     /// <summary>Tahmin edilmesi kolay PIN'ler (1234 ayrıca denetlenir).</summary>
@@ -38,7 +38,9 @@ public sealed class SecurityCheckService(HanciDbContext db, BackupService backup
         await Add(AdminsAsync, "Yönetici yetkisi");
         await Add(FailedLoginsAsync, "Hatalı giriş denemeleri");
         await Add(BackupAsync, "Yedekleme");
-        await Add(BackupCopyAsync, "Yedeğin ikinci kopyası");
+        await Add(BackupEncryptionAsync, "Yedek şifreleme");
+        await Add(OffsiteCopiesAsync, "Dış yedek kopyaları");
+        await Add(RansomwareAsync, "Fidye yazılımına karşı yedek");
         await Add(() => Task.FromResult(Firewall()), "Windows güvenlik duvarı");
         await Add(() => Task.FromResult(RemoteDesktop()), "Uzak Masaüstü");
         await Add(DatabaseAsync, "Veritabanı erişimi");
@@ -121,16 +123,68 @@ public sealed class SecurityCheckService(HanciDbContext db, BackupService backup
         return new(title, SecurityLevelDto.Ok, $"Son yedek: {s.Last.At.ToLocalTime():dd.MM.yyyy HH:mm}.");
     }
 
-    private async Task<SecurityCheckDto> BackupCopyAsync()
+    private async Task<SecurityCheckDto> BackupEncryptionAsync()
     {
-        const string title = "Yedeğin ikinci kopyası";
-        var s = await backup.GetStatusAsync(CancellationToken.None);
-        if (string.IsNullOrWhiteSpace(s.CopyFolder))
+        const string title = "Yedek şifreleme";
+        var o = await offsite.GetSettingsAsync(true, CancellationToken.None);
+        if (o.HasPassword && await offsite.GetPasswordAsync(CancellationToken.None) is null)
+            return new(title, SecurityLevelDto.Danger, "Yedek parolası bu bilgisayarda açılamıyor: dış kopyalar gönderilmiyor.",
+                "Yönetim > Yedek Koruma'dan yedek parolasını yeniden girin.");
+        if (o.HasPassword)
+            return new(title, SecurityLevelDto.Ok, "Dışarı giden yedekler parolayla şifreleniyor.",
+                "Parolayı Ana PC'den ayrı bir yerde (kâğıtta, kasada) saklayın: Ana PC giderse yedeği açmak için gerekir.");
+        return new(title, o.Targets.Count > 0 ? SecurityLevelDto.Warning : SecurityLevelDto.Info,
+            o.Targets.Count > 0 ? "USB / ikinci diske giden yedek şifresiz: disk kaybolursa veya çalınırsa müşteri bilgileri okunabilir." : "Yedek parolası belirlenmemiş.",
+            "Yönetim > Yedek Koruma'dan bir yedek parolası belirleyin (bulut ve NAS için zorunlu).");
+    }
+
+    private async Task<SecurityCheckDto> OffsiteCopiesAsync()
+    {
+        const string title = "Dış yedek kopyaları";
+        var o = await offsite.GetSettingsAsync(true, CancellationToken.None);
+        if (o.Targets.Count == 0)
             return new(title, SecurityLevelDto.Warning, "Yedekler sadece bu bilgisayarın diskinde.",
-                "Disk bozulursa veya bilgisayara fidye yazılımı bulaşırsa yedek de gider. Yönetim > Ayarlar'dan bir USB bellek veya ikinci disk klasörü seçin.");
-        if (s.CopyError is { } e)
-            return new(title, SecurityLevelDto.Danger, $"İkinci kopya alınamıyor: {e}", "USB bellek takılı mı, klasör duruyor mu kontrol edin.");
-        return new(title, SecurityLevelDto.Ok, $"İkinci kopya: {s.CopyFolder}" + (s.LastCopyAt is { } at ? $" (son: {at.ToLocalTime():dd.MM.yyyy HH:mm})." : "."));
+                "Disk bozulursa, bilgisayar çalınırsa veya fidye yazılımı bulaşırsa yedek de gider. Yönetim > Yedek Koruma'dan NAS, bulut klasörü veya USB disk ekleyin.");
+        var failed = o.Targets.Where(t => t.LastError is not null).ToList();
+        if (failed.Count > 0)
+            return new(title, SecurityLevelDto.Danger, string.Join(" ", failed.Select(t => $"{t.Name}: {t.LastError}")),
+                "Yönetim > Yedek Koruma'dan hedefi kontrol edin (USB takılı mı, NAS açık mı).");
+        var stale = o.Targets.Where(t => t.LastAt is null || DateTimeOffset.Now - t.LastAt > TimeSpan.FromDays(3)).ToList();
+        if (stale.Count > 0)
+            return new(title, SecurityLevelDto.Warning,
+                string.Join(" ", stale.Select(t => t.LastAt is { } at ? $"{t.Name}: son kopya {(int)(DateTimeOffset.Now - at).TotalDays} gün önce." : $"{t.Name}: henüz kopya gönderilmedi.")),
+                "Yönetim > Ayarlar'dan \"Şimdi Yedekle\"ye basıp sonucu Yedek Koruma'da kontrol edin.");
+        return new(title, SecurityLevelDto.Ok, string.Join(" · ", o.Targets.Select(t => $"{t.Name}: {t.LastAt!.Value.ToLocalTime():dd.MM HH:mm}")));
+    }
+
+    /// <summary>
+    /// Fidye yazılımı Ana PC'nin yazabildiği her yeri (takılı USB dahil) şifreleyebilir. Korur: silme/üzerine yazma yetkisi olmayan
+    /// NAS hesabı, eski sürümleri saklayan bulut, dönüşümlü (hep biri dışarıda) USB disk.
+    /// </summary>
+    private async Task<SecurityCheckDto> RansomwareAsync()
+    {
+        const string title = "Fidye yazılımına karşı yedek";
+        var o = await offsite.GetSettingsAsync(true, CancellationToken.None);
+        var usbWarning = OffsiteBackupService.UsbRotationWarning(await offsite.GetUsbSeenAsync(CancellationToken.None), DateTimeOffset.Now);
+        if (o.SftpEnabled && o.SftpTestedAt is null)
+            return new(title, SecurityLevelDto.Warning, "NAS ayarlı ama bağlantısı test edilmedi.", "Yönetim > Yedek Koruma > \"Bağlantıyı Test Et\".");
+        if (o.SftpEnabled && o.SftpCanDelete == true)
+            return new(title, SecurityLevelDto.Warning, "NAS hesabı dosya silebiliyor: Ana PC'ye bulaşan fidye yazılımı NAS'taki yedekleri de silebilir.",
+                "NAS'ta Hancı kullanıcısının silme iznini kaldırın, anlık görüntüyü (snapshot) açın, sonra tekrar test edin. Rehber: Yönetim > Yedek Koruma > NAS nasıl kurulur.");
+        if (o.SftpEnabled)
+            return new(title, SecurityLevelDto.Ok,
+                (o.SftpCanOverwrite == true ? "NAS hesabı dosya silemiyor (üzerine yazabiliyor: eski hâlleri anlık görüntü korur)." : "NAS hesabı dosya silemiyor ve üzerine yazamıyor: eski yedeklere Ana PC'den dokunulamaz.")
+                + (usbWarning is null ? "" : " " + usbWarning),
+                "NAS'ta anlık görüntü (snapshot) açık olsun: Ana PC'nin ulaşamadığı ikinci kilit.");
+        if (o.CloudFolder.Length > 0)
+            return new(title, usbWarning is null ? SecurityLevelDto.Info : SecurityLevelDto.Warning,
+                "Bulut klasörü var: fidye yazılımı dosyaları şifrelerse bulut da şifreli hâlini alır, ama OneDrive / Google Drive / Yandex eski sürümleri bir süre saklar." + (usbWarning is null ? "" : " " + usbWarning),
+                "Daha sağlam koruma: silme yetkisi olmayan bir NAS hesabı veya dönüşümlü iki USB disk.");
+        if (o.Targets.Count > 0)
+            return new(title, usbWarning is null ? SecurityLevelDto.Info : SecurityLevelDto.Warning,
+                usbWarning ?? "Sadece USB / ikinci disk var. Takılı duran disk de şifrelenebilir.",
+                "İki USB disk alıp haftada bir değiştirin, biri hep evde dursun. Ya da silme yetkisi olmayan bir NAS hesabı ekleyin.");
+        return new(title, SecurityLevelDto.Warning, "Ana PC dışında hiç yedek yok.", "Yönetim > Yedek Koruma'dan en az bir dış yedek ekleyin.");
     }
 
     // ---------- Windows ----------

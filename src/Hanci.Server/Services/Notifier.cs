@@ -38,6 +38,7 @@ public sealed class Notifier(IHubContext<PosHub> hub, QrMenuService qrMenu, ILog
     public Task DayChangedAsync() => Send(HubEvents.DayChanged);
     public Task PrintFailedAsync(string message) => Send(HubEvents.PrintFailed, message);
     public Task ServerUpdatingAsync(string version) => Send(HubEvents.ServerUpdating, version);
+    public Task ServerRestoringAsync(string fileName) => Send(HubEvents.ServerRestoring, fileName);
     public Task KitchenChangedAsync() => Send(HubEvents.KitchenChanged);
     public Task OrderReadyAsync(OrderReadyDto ready) => Send(HubEvents.OrderReady, ready);
     public Task IncomingCallAsync(IncomingCallDto call) => Send(HubEvents.IncomingCall, call);

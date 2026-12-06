@@ -291,11 +291,48 @@ public static class Endpoints
         settings.MapPost("/backup", (BackupService b, CancellationToken ct) => b.RunAsync(ct));
         settings.MapGet("/backup", (BackupService b, CancellationToken ct) => b.GetStatusAsync(ct));
 
+        // Yedek koruma (dış kopyalar) ve geri yükleme: değiştirmek sadece Ana PC'nin başından (yönetici PIN'i ele geçse bile
+        // yedek başka bir yere yönlendirilemesin, eski bir yedek geri yüklenip kayıtlar silinemesin). Parolalar kayda yazılmaz.
+        settings.MapGet("/offsite", (HttpContext ctx, OffsiteBackupService s, CancellationToken ct) => s.GetSettingsAsync(RestoreService.IsMainPc(ctx), ct));
+        settings.MapGet("/offsite/cloud-folders", () => OffsiteBackupService.FindCloudFolders());
+        settings.MapPost("/offsite", async (SaveOffsiteRequest r, HttpContext ctx, OffsiteBackupService s, AuditService audit, HanciDbContext db, CancellationToken ct) =>
+        {
+            RestoreService.RequireMainPc(ctx);
+            await s.SaveSettingsAsync(r, ct);
+            audit.Log("Offsite.Saved", "Setting", null, new
+            {
+                Password = r.NewPassword is { Length: > 0 } ? "değiştirildi" : "değişmedi", r.CloudFolder,
+                r.SftpEnabled, r.SftpHost, r.SftpPort, r.SftpUser, r.SftpFolder, SftpPassword = r.SftpPassword is { Length: > 0 } ? "değiştirildi" : "değişmedi",
+            });
+            await db.SaveChangesAsync(ct);
+            return await s.GetSettingsAsync(true, ct);
+        });
+        settings.MapPost("/offsite/test-sftp", async (HttpContext ctx, OffsiteBackupService s, CancellationToken ct) =>
+        {
+            RestoreService.RequireMainPc(ctx);
+            return new MessageDto(await s.TestSftpAsync(ct));
+        });
+        settings.MapPost("/offsite/reset-fingerprint", async (HttpContext ctx, OffsiteBackupService s, AuditService audit, HanciDbContext db, CancellationToken ct) =>
+        {
+            RestoreService.RequireMainPc(ctx);
+            await s.ResetFingerprintAsync(ct);
+            audit.Log("Offsite.FingerprintReset", "Setting", null);
+            await db.SaveChangesAsync(ct);
+            return Results.NoContent();
+        });
+        settings.MapGet("/restore", (HttpContext ctx, RestoreService s, CancellationToken ct) => s.GetStatusAsync(RestoreService.IsMainPc(ctx), ct));
+        settings.MapPost("/restore", async (RestoreRequest r, HttpContext ctx, RestoreService s, CancellationToken ct) =>
+        {
+            RestoreService.RequireMainPc(ctx);
+            return new MessageDto(await s.StartAsync(r, ct));
+        });
+
         // Güncelleme (Ana PC)
         settings.MapGet("/update", (UpdateService u, CancellationToken ct) => u.GetStatusAsync(ct));
         settings.MapPost("/update/check", (UpdateService u, CancellationToken ct) => { u.StartCheck(); return u.GetStatusAsync(ct); });
-        settings.MapPost("/update/apply", async (ApplyUpdateRequest r, UpdateService u, CancellationToken ct) =>
+        settings.MapPost("/update/apply", async (ApplyUpdateRequest r, UpdateService u, RestoreService restore, CancellationToken ct) =>
         {
+            if (restore.IsRestoring) throw new BusinessException("Şu anda yedekten geri yükleme sürüyor.");
             await u.ApplyAsync(r.Force, ct);
             return await u.GetStatusAsync(ct);
         });
