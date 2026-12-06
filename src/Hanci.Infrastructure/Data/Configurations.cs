@@ -52,6 +52,8 @@ class TerminalConfig : IEntityTypeConfiguration<Terminal>
     public void Configure(EntityTypeBuilder<Terminal> e)
     {
         e.HasOne(x => x.ReceiptPrinter).WithMany().HasForeignKey(x => x.ReceiptPrinterId).OnDelete(DeleteBehavior.SetNull);
+        e.Property(x => x.KeyHash).HasMaxLength(64);
+        e.HasIndex(x => x.KeyHash).IsUnique().HasFilter("key_hash IS NOT NULL");
     }
 }
 

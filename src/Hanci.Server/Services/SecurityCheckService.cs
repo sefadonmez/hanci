@@ -43,6 +43,11 @@ public sealed class SecurityCheckService(HanciDbContext db, BackupService backup
         await Add(() => Task.FromResult(RemoteDesktop()), "Uzak Masaüstü");
         await Add(DatabaseAsync, "Veritabanı erişimi");
         await Add(UpdateAsync, "Hancı sürümü");
+        await Add(() => Task.FromResult(AutoLogon()), "Otomatik Windows oturumu");
+        await Add(() => Task.FromResult(Defender()), "Virüs koruması");
+        await Add(() => Task.FromResult(Smb1()), "Eski dosya paylaşımı (SMB1)");
+        await Add(DevicesAsync, "Cihazlar");
+        await Add(() => Task.FromResult(Tailscale()), "Tailscale");
         await Add(() => Task.FromResult(Patron()), "Patron sayfası");
         await Add(TelegramAsync, "Telegram");
         checks.Add(new("Müşteri Wi-Fi'si", SecurityLevelDto.Info,
@@ -156,6 +161,110 @@ public sealed class SecurityCheckService(HanciDbContext db, BackupService backup
             ? new(title, SecurityLevelDto.Warning, "Bu bilgisayara Uzak Masaüstü ile bağlanılabiliyor.",
                 "Kullanmıyorsanız kapatın: Ayarlar > Sistem > Uzak Masaüstü. Kullanıyorsanız modemde 3389 portunu asla internete açmayın; fidye yazılımlarının en sık girdiği kapıdır.")
             : new(title, SecurityLevelDto.Ok, "Kapalı.");
+    }
+
+    /// <summary>Windows açılışta şifre sormadan oturum açıyor ve şifre kayıt defterinde AÇIK yazılı mı? (Değerin kendisi okunmaz.)</summary>
+    private static SecurityCheckDto AutoLogon()
+    {
+        const string title = "Otomatik Windows oturumu";
+        const string key = @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon";
+        var auto = Registry.GetValue(key, "AutoAdminLogon", null) as string == "1";
+        var storedPassword = Registry.GetValue(key, "DefaultPassword", null) is string { Length: > 0 };
+        if (auto && storedPassword)
+            return new(title, SecurityLevelDto.Warning, "Windows açılışta şifre sormadan oturum açıyor ve şifre kayıt defterinde açık yazılı duruyor.",
+                "Bu bilgisayara erişen herkes Windows şifresini okuyabilir. Otomatik oturum gerekiyorsa Microsoft'un Autologon aracıyla şifreyi şifreli saklayın.");
+        return auto
+            ? new(title, SecurityLevelDto.Info, "Windows açılışta şifre sormadan oturum açıyor (kasa bilgisayarlarında yaygın).",
+                "Bilgisayar herkesin ulaşabileceği bir yerdeyse ekran kilidini (Windows + L) alışkanlık edinin.")
+            : new(title, SecurityLevelDto.Ok, "Kapalı.");
+    }
+
+    /// <summary>
+    /// Windows Güvenlik Merkezi'ne kayıtlı antivirüsler (Kaspersky, ESET, Defender...). productState: 12-15. bitler
+    /// 0 kapalı, 1 açık, 2 askıya alınmış, 3 süresi dolmuş; 4-7. bitler 0 değilse virüs tanımları eski.
+    /// </summary>
+    public static (string State, bool On, bool Outdated) DecodeAvState(uint productState)
+    {
+        var s = (productState >> 12) & 0xF;
+        return (s switch { 1 => "açık", 2 => "askıya alınmış", 3 => "süresi dolmuş", _ => "kapalı" }, s == 1, ((productState >> 4) & 0xF) != 0);
+    }
+
+    private static SecurityCheckDto Defender()
+    {
+        const string title = "Virüs koruması";
+        try
+        {
+            using var searcher = new System.Management.ManagementObjectSearcher(@"root\SecurityCenter2", "SELECT displayName, productState FROM AntiVirusProduct");
+            var products = searcher.Get().Cast<System.Management.ManagementBaseObject>()
+                .Select(o => (Name: o["displayName"]?.ToString() ?? "?", Av: DecodeAvState(Convert.ToUInt32(o["productState"] ?? 0u))))
+                .ToList();
+            if (products.Count > 0)
+            {
+                var on = products.Where(p => p.Av.On).ToList();
+                if (on.Count == 0)
+                    return new(title, SecurityLevelDto.Warning,
+                        "Açık bir virüs koruması görünmüyor: " + string.Join(", ", products.Select(p => $"{p.Name} ({p.Av.State})")) + ".",
+                        "Antivirüs programınızı açıp korumanın açık ve lisansının geçerli olduğuna bakın. Antivirüs yoksa Windows Güvenliği'nden Defender'ı açın.");
+                if (on.Any(p => p.Av.Outdated))
+                    return new(title, SecurityLevelDto.Warning, $"{string.Join(", ", on.Select(p => p.Name))} açık ama virüs tanımları güncel değil.",
+                        "Antivirüs programından güncellemeyi başlatın; bilgisayarın internete bağlı olduğundan emin olun.");
+                return new(title, SecurityLevelDto.Ok, $"Açık: {string.Join(", ", on.Select(p => p.Name))}.");
+            }
+        }
+        catch (Exception ex) when (ex is System.Management.ManagementException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
+        {
+            // Windows Server sürümlerinde Güvenlik Merkezi yok: aşağıdaki Defender ayarına bakılır
+        }
+        var off = ReadDword(@"SOFTWARE\Policies\Microsoft\Windows Defender\Real-Time Protection", "DisableRealtimeMonitoring")
+                  ?? ReadDword(@"SOFTWARE\Microsoft\Windows Defender\Real-Time Protection", "DisableRealtimeMonitoring");
+        var disabled = ReadDword(@"SOFTWARE\Policies\Microsoft\Windows Defender", "DisableAntiSpyware");
+        return off == 1 || disabled == 1
+            ? new(title, SecurityLevelDto.Warning, "Windows Defender gerçek zamanlı koruması kapalı.",
+                "Başka bir antivirüs kullanıyorsanız sorun değil. Kullanmıyorsanız Windows Güvenliği > Virüs ve tehdit koruması'ndan açın.")
+            : new(title, SecurityLevelDto.Ok, "Windows Defender gerçek zamanlı koruması kapatılmamış.");
+    }
+
+    /// <summary>SMB1: WannaCry gibi fidye yazılımlarının yayıldığı eski dosya paylaşım protokolü.</summary>
+    private static SecurityCheckDto Smb1()
+    {
+        const string title = "Eski dosya paylaşımı (SMB1)";
+        // Sunucu tarafı (asıl tehlike): Windows 10 1709'dan beri varsayılan kapalı; açıkça 1 yazılmışsa açıktır
+        var server = ReadDword(@"SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters", "SMB1") == 1;
+        var client = ReadDword(@"SYSTEM\CurrentControlSet\Services\mrxsmb10", "Start") is 2 or 3;
+        if (server)
+            return new(title, SecurityLevelDto.Warning, "Eski SMB1 dosya paylaşımı bu bilgisayarda açık (başkaları bu yolla bağlanabilir).",
+                "WannaCry gibi fidye yazılımları bu yolla yayıldı. Denetim Masası > Windows özelliklerini aç/kapat > \"SMB 1.0/CIFS Dosya Paylaşımı Desteği\" işaretini kaldırın.");
+        if (client)
+            return new(title, SecurityLevelDto.Info, "SMB1 paylaşım sunucusu kapalı; sadece eski cihazlara bağlanmak için kullanılan SMB1 istemcisi kurulu.",
+                "Çok eski bir ağ diski veya yazıcıya bağlanmıyorsanız Windows özelliklerinden \"SMB 1.0/CIFS İstemcisi\"ni de kaldırabilirsiniz.");
+        return new(title, SecurityLevelDto.Ok, "Kapalı.");
+    }
+
+    private async Task<SecurityCheckDto> DevicesAsync()
+    {
+        const string title = "Cihazlar";
+        var list = await db.Terminals.AsNoTracking().Where(t => t.DeletedAt == null)
+            .Select(t => new { t.Name, Pending = t.ApprovedAt == null, t.IsActive }).ToListAsync();
+        var pending = list.Where(t => t.Pending).Select(t => t.Name).ToList();
+        if (pending.Count > 0)
+            return new(title, SecurityLevelDto.Warning, $"Onay bekleyen cihaz: {string.Join(", ", pending)}.",
+                "Tanıdığınız bir bilgisayarsa Yönetim > Yazıcı ve Cihazlar'dan onaylayın; tanımıyorsanız silin. Onaysız cihazdan giriş yapılamaz.");
+        return new(title, SecurityLevelDto.Ok, $"{list.Count(t => t.IsActive)} onaylı cihaz; yeni cihazlar yönetici onayı olmadan giriş yapamaz.");
+    }
+
+    private static SecurityCheckDto Tailscale()
+    {
+        const string title = "Tailscale";
+        var ts = TailscaleCli.Read();
+        if (!ts.Installed) return new(title, SecurityLevelDto.Ok, "Kurulu değil.");
+        if (ts.Funnel)
+            return new(title, SecurityLevelDto.Danger, "Tailscale Funnel açık: bu bilgisayarın bir kısmı İNTERNETE açılmış.",
+                "Hancı bunu gerektirmez. Kapatmak için yönetici komut isteminde: tailscale funnel reset");
+        if (ts.Serve)
+            return new(title, SecurityLevelDto.Warning, "Tailscale Serve açık: bir port Tailscale ağınıza paylaşılmış.",
+                "Siz açmadıysanız kapatın: tailscale serve reset");
+        return new(title, SecurityLevelDto.Ok, ts.Running ? $"Bağlı{(ts.Name is null ? "" : $" ({ts.Name})")}; Funnel ve Serve kapalı." : "Kurulu, bağlı değil.",
+            ts.Running ? "Tailscale hesabınızda iki adımlı doğrulama açık olsun; login.tailscale.com > Machines'te tanımadığınız cihaz varsa silin." : null);
     }
 
     private async Task<SecurityCheckDto> DatabaseAsync()

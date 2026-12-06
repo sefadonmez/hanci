@@ -14,6 +14,18 @@ public sealed partial class AdminViewModel
     [ObservableProperty] public partial string? SecuritySummary { get; set; }
     [ObservableProperty] public partial SecurityLevelDto SecurityWorst { get; set; }
 
+    /// <summary>Yeni cihazı onayla (1.4): onaylanana kadar o cihazdan giriş yapılamaz.</summary>
+    [RelayCommand]
+    private Task ApproveTerminalAsync(TerminalRow row) => Shell.RunAsync(async () =>
+    {
+        if (!await Shell.ConfirmAsync("Cihazı Onayla", $"\"{row.Name}\" cihazı onaylansın mı?\n\nSadece restoranınızdaki, tanıdığınız bir bilgisayarsa onaylayın. " +
+                                      "Tanımıyorsanız Vazgeç deyip satırı silin.")) return;
+        await Api.PostAsync($"/api/admin/terminals/{row.Id}/approve");
+        row.Approved = true;
+        Fill(Terminals, await Api.GetAsync<List<AdminTerminal>>("/api/admin/terminals"), TerminalRow.From);
+        Shell.Toast($"{row.Name} onaylandı. O cihaz birkaç saniye içinde giriş ekranına geçer.");
+    });
+
     [RelayCommand]
     private Task RunSecurityCheckAsync() => Shell.RunAsync(async () =>
     {

@@ -54,6 +54,7 @@ builder.Services.AddSingleton<PrintQueue>();
 builder.Services.AddSingleton<PrinterTransport>();
 builder.Services.AddSingleton<QrMenuService>();
 builder.Services.AddSingleton<PatronService>();
+builder.Services.AddSingleton<DeviceGate>();
 builder.Services.AddSingleton<TelegramService>();
 builder.Services.AddSingleton<Notifier>();
 builder.Services.AddSingleton<BackupService>();
@@ -77,6 +78,7 @@ builder.Services.AddScoped<ReservationService>();
 builder.Services.AddScoped<ShiftService>();
 builder.Services.AddScoped<StockService>();
 builder.Services.AddScoped<SecurityCheckService>();
+builder.Services.AddScoped<DeviceService>();
 builder.Services.AddHostedService<PrintWorker>();
 builder.Services.AddHostedService<BackupWorker>();
 builder.Services.AddHostedService<DiscoveryWorker>();
@@ -106,6 +108,15 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
                 if (ctx.HttpContext.Request.Path.StartsWithSegments(ApiConstants.HubPath))
                     ctx.Token = ctx.Request.Query["access_token"];
                 return Task.CompletedTask;
+            },
+            // Personel kapatılır/silinir ya da cihaz kapatılır/silinirse oturum en geç 10 sn içinde düşer
+            OnTokenValidated = async ctx =>
+            {
+                var p = ctx.Principal!;
+                if (!Guid.TryParse(p.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var userId)
+                    || !Guid.TryParse(p.FindFirst(DeviceGate.TerminalClaim)?.Value, out var terminalId)
+                    || !await ctx.HttpContext.RequestServices.GetRequiredService<DeviceGate>().IsSessionValidAsync(userId, terminalId, ctx.HttpContext.RequestAborted))
+                    ctx.Fail("Oturum artık geçerli değil.");
             },
         };
     });

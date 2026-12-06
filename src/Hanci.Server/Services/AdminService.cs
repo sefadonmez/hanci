@@ -424,7 +424,7 @@ public sealed class AdminService(HanciDbContext db, AuditService audit, Notifier
 
     public async Task<List<AdminTerminal>> TerminalsAsync(CancellationToken ct) =>
         await db.Terminals.AsNoTracking().Where(x => x.DeletedAt == null).OrderBy(t => t.Name)
-            .Select(t => new AdminTerminal(t.Id, t.Name, (TerminalTypeDto)t.Type, t.ReceiptPrinterId, t.LastSeenAt, t.IsActive)).ToListAsync(ct);
+            .Select(t => new AdminTerminal(t.Id, t.Name, (TerminalTypeDto)t.Type, t.ReceiptPrinterId, t.LastSeenAt, t.IsActive, t.ApprovedAt != null)).ToListAsync(ct);
 
     public async Task SaveTerminalAsync(AdminTerminal dto, CancellationToken ct)
     {

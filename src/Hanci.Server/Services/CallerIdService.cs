@@ -13,7 +13,8 @@ namespace Hanci.Server.Services;
 /// Caller ID: telefon çalınca numara buraya bildirilir (santral/VoIP, Caller ID cihazı veya ekrandan elle).
 /// Numara müşteri kartıyla eşleştirilir ve tüm ekranlara müşteri bilgisi + son siparişleriyle gönderilir.
 /// </summary>
-public sealed class CallerIdService(HanciDbContext db, CurrentUser user, AuditService audit, Notifier notifier, SettingsService settings)
+public sealed class CallerIdService(HanciDbContext db, CurrentUser user, AuditService audit, Notifier notifier, SettingsService settings,
+    LoginThrottle throttle, IHttpContextAccessor http)
 {
     /// <summary>Aynı numara 20 sn içinde tekrar bildirilirse (cihaz her çalışta gönderiyorsa) yeni kayıt açılmaz.</summary>
     private static readonly TimeSpan Debounce = TimeSpan.FromSeconds(20);
@@ -21,11 +22,18 @@ public sealed class CallerIdService(HanciDbContext db, CurrentUser user, AuditSe
     /// <summary>Dışarıdan (santral, cihaz) gelen bildirimin anahtarını doğrular. Anahtar ayarlanmadıysa kabul edilmez.</summary>
     public async Task EnsureKeyAsync(string? key, CancellationToken ct)
     {
+        // Anahtar denenerek bulunamasın: aynı adresten 5 hatalı denemede kilit (her seferinde iki katı)
+        var throttleKey = "callerid:" + (http.HttpContext?.Connection.RemoteIpAddress?.ToString() ?? "?");
+        throttle.EnsureNotLocked(throttleKey);
         var expected = await settings.GetAsync(SettingKeys.CallerIdKey, ct);
         if (expected.Length == 0)
             throw new BusinessException("Caller ID anahtarı ayarlanmamış (Ayarlar > Caller ID anahtarı).", StatusCodes.Status403Forbidden);
         if (key is null || !CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(key), Encoding.UTF8.GetBytes(expected)))
+        {
+            throttle.RegisterFailure(throttleKey);
             throw new BusinessException("Caller ID anahtarı hatalı.", StatusCodes.Status403Forbidden);
+        }
+        throttle.Reset(throttleKey);
     }
 
     public async Task<IncomingCallDto> RegisterAsync(IncomingCallRequest r, CancellationToken ct)

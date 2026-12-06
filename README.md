@@ -140,8 +140,20 @@ Mesajlar Telegram'ın sunucularından geçer; satış rakamlarınızı orada ist
 ## Güvenlik kontrolü
 
 Yönetim > **Güvenlik** > **Kontrol Et**: ilk kurulum PIN'i ve kolay PIN'ler, yönetici sayısı, hatalı giriş denemeleri, yedek ve ikinci kopyası,
-Windows güvenlik duvarı, Uzak Masaüstü, veritabanının ağa açık olup olmadığı, Hancı sürümü, patron sayfası ve Telegram.
+Windows güvenlik duvarı, Uzak Masaüstü, antivirüs, SMB1, otomatik Windows oturumu, onay bekleyen cihazlar, Tailscale Funnel,
+veritabanının ağa açık olup olmadığı, Hancı sürümü, patron sayfası ve Telegram.
 Kontrol sadece bakar; hiçbir ayarı kendiliğinden değiştirmez. Her bulgu için ne yapılacağı yazılır.
+## Güvenlik
+
+- **Yeni cihaz onayı**: ağa giren bir bilgisayar / tablet, yönetici Ana PC'de Yönetim > Yazıcı ve Cihazlar'dan **Onayla** demeden PIN ile giriş yapamaz
+  (Ana PC'nin kendisi hariç). Müşteri Wi-Fi'sindeki bir telefon PIN deneyemez. Bekleyen cihaz ana menüde uyarı olarak görünür.
+- PIN deneme kilidi her seferinde uzar (1, 2, 4 ... 60 dakika). Kapatılan personelin veya cihazın oturumu en geç 10 saniyede düşer.
+- Sunucu SYSTEM yetkisiyle çalıştığı için yedek klasörü ve pg_dump yolu sadece bu bilgisayardaki yerel yollar olabilir (ağ paylaşımı kabul edilmez).
+- Caller ID anahtarına da deneme kilidi uygulanır; anahtar işlem kaydına açık yazılmaz.
+- Yönetim > **Güvenlik** sekmesi bu bilgisayarın durumunu tarar (bkz. Güvenlik kontrolü).
+
+Bilinen sınır: garson PC'leri ile Ana PC arasındaki trafik yerel ağda şifresizdir (HTTP). Wi-Fi şifresini bilen biri ağı dinleyebilir.
+Bu yüzden müşterilere **ayrı bir misafir ağı** verin; kasa ve garson bilgisayarları müşteri Wi-Fi'sinde olmasın.
 ## Mutfak ekranı
 
 Yönetim > Yazıcı ve Cihazlar'da hazırlık yerinin **Mutfak ekranı** kutusunu işaretleyin. Yazıcı seçilmezse fişler sadece ekrana gider.

@@ -1,4 +1,4 @@
-﻿using Hanci.Contracts;
+using Hanci.Contracts;
 using Hanci.Domain;
 using Hanci.Domain.Entities;
 using Hanci.Infrastructure.Data;
@@ -32,17 +32,8 @@ public static class Endpoints
                 : Results.NotFound(new ApiError("Bu Ana PC'de program güncelleme paketi yok."));
         });
 
-        api.MapPost("/terminals/register", async (RegisterTerminalRequest r, HanciDbContext db, CancellationToken ct) =>
-        {
-            var name = r.Name.Trim();
-            if (name.Length is 0 or > 100) throw new BusinessException("Cihaz adı geçersiz.");
-            var t = await db.Terminals.FirstOrDefaultAsync(x => x.Name == name && x.DeletedAt == null, ct);
-            if (t is null) db.Terminals.Add(t = new Terminal { Name = name, Type = (TerminalType)r.Type });
-            if (!t.IsActive) throw new BusinessException("Bu cihaz yönetici tarafından devre dışı bırakılmış.", StatusCodes.Status403Forbidden);
-            t.LastSeenAt = DateTimeOffset.UtcNow;
-            await db.SaveChangesAsync(ct);
-            return new TerminalInfo(t.Id, t.Name, (TerminalTypeDto)t.Type);
-        });
+        // Cihaz kaydı: yeni cihaz yönetici onayı bekler (Ana PC'nin kendisi hariç). Onaysız cihazdan PIN denenemez.
+        api.MapPost("/terminals/register", (RegisterTerminalRequest r, DeviceService s, CancellationToken ct) => s.RegisterAsync(r, ct));
 
         api.MapPost("/auth/login", (LoginRequest r, AuthService a, CancellationToken ct) => a.LoginAsync(r, ct));
 
@@ -198,6 +189,9 @@ public static class Endpoints
         // Ana menüdeki uyarı: stok yetkisi olmayan da sayıyı görmez, 0 döner
         secured.MapGet("/stock/critical-count", async (StockService s, CurrentUser u, CancellationToken ct) =>
             u.Has(Permissions.ManageStock) ? await s.CriticalCountAsync(ct) : 0);
+        // Ana menüdeki uyarı: onay bekleyen cihaz sayısı (sadece ayar yetkisi olana)
+        secured.MapGet("/terminals/pending-count", async (DeviceService s, CurrentUser u, CancellationToken ct) =>
+            u.Has(Permissions.ManageSettings) ? await s.PendingCountAsync(ct) : 0);
 
         MapAdmin(secured.MapGroup("/admin"));
     }
@@ -233,6 +227,7 @@ public static class Endpoints
         settings.MapGet("/stations", (AdminService s, CancellationToken ct) => s.StationsAsync(ct));
         settings.MapPost("/stations", (AdminStation d, AdminService s, CancellationToken ct) => s.SaveStationAsync(d, ct));
         settings.MapGet("/terminals", (AdminService s, CancellationToken ct) => s.TerminalsAsync(ct));
+        settings.MapPost("/terminals/{id:guid}/approve", async (Guid id, DeviceService s, CancellationToken ct) => { await s.ApproveAsync(id, ct); return Results.NoContent(); });
         settings.MapPost("/terminals", async (AdminTerminal d, AdminService s, CancellationToken ct) => { await s.SaveTerminalAsync(d, ct); return Results.NoContent(); });
         settings.MapGet("/payment-methods", (AdminService s, CancellationToken ct) => s.PaymentMethodsAsync(ct));
         settings.MapPost("/payment-methods", (AdminPaymentMethod d, AdminService s, CancellationToken ct) => s.SavePaymentMethodAsync(d, ct));
@@ -251,7 +246,9 @@ public static class Endpoints
             new SettingsDto((await s.GetAllAsync(ct)).Where(kv => SettingsService.Defaults.ContainsKey(kv.Key)).ToDictionary()));
         settings.MapPost("/settings", async (SettingsDto d, SettingsService s, QrMenuService qr, HanciDbContext db, AuditService audit, CancellationToken ct) =>
         {
-            audit.Log("Settings.Saved", "Setting", null, d.Values);
+            // Caller ID anahtarı işlem kaydına (raporları gören herkes okuyabilir) açık yazılmaz
+            audit.Log("Settings.Saved", "Setting", null, d.Values.ToDictionary(kv => kv.Key,
+                kv => kv.Key == SettingKeys.CallerIdKey ? (kv.Value.Length == 0 ? "silindi" : "değiştirildi") : kv.Value));
             await s.SaveAsync(db, d.Values, ct);
             qr.MenuChanged(); // restoran adı QR menüde görünür
             return Results.NoContent();

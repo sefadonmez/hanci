@@ -12,6 +12,24 @@ public sealed class LocalConfig
     public string TerminalName { get; set; } = Environment.MachineName;
     public TerminalTypeDto TerminalType { get; set; } = TerminalTypeDto.Waiter;
 
+    /// <summary>Cihaz anahtarı (1.4), Windows şifrelemesiyle (DPAPI, bu bilgisayara bağlı). Dosya başka bilgisayara kopyalansa açılmaz.</summary>
+    public string? DeviceKeyProtected { get; set; }
+    private static readonly byte[] KeyEntropy = "Hanci.Device.v1"u8.ToArray();
+
+    public string? GetDeviceKey()
+    {
+        if (string.IsNullOrEmpty(DeviceKeyProtected)) return null;
+        try
+        {
+            return System.Text.Encoding.UTF8.GetString(System.Security.Cryptography.ProtectedData.Unprotect(
+                Convert.FromBase64String(DeviceKeyProtected), KeyEntropy, System.Security.Cryptography.DataProtectionScope.LocalMachine));
+        }
+        catch (Exception ex) when (ex is FormatException or System.Security.Cryptography.CryptographicException) { return null; }
+    }
+
+    public void SetDeviceKey(string key) => DeviceKeyProtected = Convert.ToBase64String(System.Security.Cryptography.ProtectedData.Protect(
+        System.Text.Encoding.UTF8.GetBytes(key), KeyEntropy, System.Security.Cryptography.DataProtectionScope.LocalMachine));
+
     // Müşteri ekranı (ikinci monitör): bu bilgisayara özel
     public bool CustomerDisplayEnabled { get; set; }
     /// <summary>Windows ekran adı, örn. "\\.\DISPLAY2". Bulunamazsa ana ekran dışındaki ilk ekran kullanılır.</summary>

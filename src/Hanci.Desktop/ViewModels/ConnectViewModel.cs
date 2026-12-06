@@ -32,6 +32,7 @@ public sealed partial class ConnectViewModel(ShellViewModel shell, bool autoConn
     [RelayCommand]
     private async Task SearchAsync()
     {
+        IsWaitingApproval = false;
         IsSearching = true;
         Status = "Ağda Ana PC aranıyor...";
         Servers.Clear();
@@ -66,6 +67,7 @@ public sealed partial class ConnectViewModel(ShellViewModel shell, bool autoConn
 
     private async Task<bool> TryConnectAsync(string url, bool silent)
     {
+        IsWaitingApproval = false;
         Status = "Bağlanılıyor...";
         try
         {
@@ -86,13 +88,16 @@ public sealed partial class ConnectViewModel(ShellViewModel shell, bool autoConn
                 }
                 Shell.Toast($"Ana PC sürümü ({info.Version}) bu programın sürümünden ({ClientUpdater.CurrentVersion}) farklı.", isWarning: true, seconds: 8);
             }
-            var terminal = await Api.PostAsync<TerminalInfo>("/api/terminals/register", new RegisterTerminalRequest(config.TerminalName, config.TerminalType));
-
+            var terminal = await RegisterAsync(config);
             config.ServerUrl = url;
-            config.TerminalId = terminal.Id;
             config.Save();
-            Api.Configure(url, terminal.Id);
+            Api.Configure(url, terminal.Id, config.GetDeviceKey());
             Session.RestaurantName = info.RestaurantName;
+            if (!terminal.Approved)
+            {
+                _ = WaitForApprovalAsync(terminal.Name);
+                return true;
+            }
             await Shell.NavigateAsync(new LoginViewModel(Shell));
             return true;
         }
@@ -100,6 +105,46 @@ public sealed partial class ConnectViewModel(ShellViewModel shell, bool autoConn
         {
             Status = silent ? $"Kayıtlı Ana PC'ye ({url}) ulaşılamadı. {ex.Message}" : ex.Message;
             return false;
+        }
+    }
+
+    /// <summary>Cihazı kaydettirir; ilk kayıtta sunucunun verdiği anahtar bu bilgisayarda şifreli saklanır.</summary>
+    private async Task<TerminalInfo> RegisterAsync(LocalConfig config)
+    {
+        var terminal = await Api.PostAsync<TerminalInfo>("/api/terminals/register",
+            new RegisterTerminalRequest(config.TerminalName, config.TerminalType, config.GetDeviceKey(), config.TerminalId));
+        if (terminal.NewDeviceKey is { Length: > 0 } key) config.SetDeviceKey(key);
+        config.TerminalId = terminal.Id;
+        config.Save();
+        return terminal;
+    }
+
+    [ObservableProperty] public partial bool IsWaitingApproval { get; set; }
+
+    /// <summary>Yeni cihaz: yönetici Ana PC'de onaylayana kadar 5 sn'de bir sorar, onaylanınca giriş ekranına geçer.</summary>
+    private async Task WaitForApprovalAsync(string name)
+    {
+        IsWaitingApproval = true;
+        Status = $"Bu cihaz (\"{name}\") yönetici onayı bekliyor.\nAna PC'de Yönetim > Yazıcı ve Cihazlar'da bu cihazın satırındaki \"Onayla\" düğmesine basın. " +
+                 "Onaylanınca bu ekran kendiliğinden devam eder.";
+        while (IsWaitingApproval)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(5));
+            if (!IsWaitingApproval) return;
+            try
+            {
+                if ((await RegisterAsync(Session.Config)).Approved)
+                {
+                    IsWaitingApproval = false;
+                    await Shell.NavigateAsync(new LoginViewModel(Shell));
+                    return;
+                }
+            }
+            catch (ApiException ex)
+            {
+                IsWaitingApproval = false;
+                Status = ex.Message;
+            }
         }
     }
 }

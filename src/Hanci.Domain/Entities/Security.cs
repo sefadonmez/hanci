@@ -41,6 +41,10 @@ public class Terminal : Entity, IDeactivatable
     public DateTimeOffset? LastSeenAt { get; set; }
     public bool IsActive { get; set; } = true;
     public DateTimeOffset? DeletedAt { get; set; }
+    /// <summary>Cihaz anahtarının SHA-256 özeti (hex). Anahtarın kendisi sadece cihazda durur. null: 1.4 öncesinden kalan, henüz anahtar almamış cihaz.</summary>
+    public string? KeyHash { get; set; }
+    /// <summary>Yönetici onayı (1.4). null: onay bekliyor; bu cihazdan giriş yapılamaz.</summary>
+    public DateTimeOffset? ApprovedAt { get; set; }
 }
 
 /// <summary>Personel mesaisi: giriş ve çıkış saati (PIN ile).</summary>

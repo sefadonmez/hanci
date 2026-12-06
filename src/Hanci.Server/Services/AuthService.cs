@@ -41,7 +41,7 @@ public sealed class ServerPaths(IConfiguration config, IHostEnvironment env)
 }
 
 /// <summary>PIN ile giriş, PIN deneme sınırı ve yönetici onayı.</summary>
-public sealed class AuthService(HanciDbContext db, JwtKeyProvider keys, LoginThrottle throttle, CurrentUser current, AuditService audit, IHttpContextAccessor http)
+public sealed class AuthService(HanciDbContext db, JwtKeyProvider keys, LoginThrottle throttle, CurrentUser current, AuditService audit, IHttpContextAccessor http, DeviceGate devices)
 {
     public static readonly TimeSpan TokenLifetime = TimeSpan.FromHours(14);
 
@@ -51,6 +51,8 @@ public sealed class AuthService(HanciDbContext db, JwtKeyProvider keys, LoginThr
     /// </summary>
     public async Task<LoginResponse> LoginAsync(LoginRequest request, CancellationToken ct)
     {
+        // Sadece onaylı cihazdan: ağdaki yabancı bir cihaz PIN deneyemez
+        await devices.EnsureApprovedDeviceAsync(http.HttpContext, ct);
         var device = "ip:" + (http.HttpContext?.Connection.RemoteIpAddress?.ToString() ?? "?");
         throttle.EnsureNotLocked(device);
         if (!SecretHasher.IsValidPin(request.Pin))
@@ -77,6 +79,7 @@ public sealed class AuthService(HanciDbContext db, JwtKeyProvider keys, LoginThr
             new(ClaimTypes.NameIdentifier, user.Id.ToString()),
             new(ClaimTypes.Name, user.FullName),
             new(ClaimTypes.Role, user.Role.Name),
+            new(DeviceGate.TerminalClaim, current.RequireTerminal().ToString()),
         };
         claims.AddRange(permissions.Select(p => new Claim(CurrentUser.PermissionClaim, p)));
 
@@ -121,25 +124,32 @@ public sealed class AuthService(HanciDbContext db, JwtKeyProvider keys, LoginThr
     }
 }
 
-/// <summary>5 hatalı PIN denemesinden sonra 1 dakika kilit (4 haneli PIN'in denenerek bulunmasını önler).</summary>
+/// <summary>
+/// 5 hatalı denemeden sonra kilit; her yeni kilit öncekinin iki katı sürer (1, 2, 4 ... en fazla 60 dakika),
+/// doğru girişte sıfırlanır. 4 haneli PIN'in denenerek bulunmasını önler.
+/// </summary>
 public sealed class LoginThrottle(TimeProvider time)
 {
     private const int MaxFailures = 5;
-    private static readonly TimeSpan LockDuration = TimeSpan.FromMinutes(1);
-    private readonly ConcurrentDictionary<string, (int Failures, DateTimeOffset LockedUntil)> _state = new();
+    private readonly ConcurrentDictionary<string, (int Failures, DateTimeOffset LockedUntil, int Locks)> _state = new();
+
+    public static TimeSpan LockDuration(int previousLocks) => TimeSpan.FromMinutes(Math.Min(60, 1 << Math.Min(previousLocks, 6)));
 
     public bool IsLocked(string key) =>
         _state.TryGetValue(key, out var s) && s.LockedUntil > time.GetUtcNow();
 
     public void EnsureNotLocked(string key)
     {
-        if (IsLocked(key))
-            throw new BusinessException("Çok fazla hatalı deneme. 1 dakika sonra tekrar deneyin.", StatusCodes.Status429TooManyRequests);
+        if (_state.TryGetValue(key, out var s) && s.LockedUntil > time.GetUtcNow())
+        {
+            var minutes = Math.Max(1, (int)Math.Ceiling((s.LockedUntil - time.GetUtcNow()).TotalMinutes));
+            throw new BusinessException($"Çok fazla hatalı deneme. {minutes} dakika sonra tekrar deneyin.", StatusCodes.Status429TooManyRequests);
+        }
     }
 
     public void RegisterFailure(string key) => _state.AddOrUpdate(key,
-        _ => (1, DateTimeOffset.MinValue),
-        (_, s) => s.Failures + 1 >= MaxFailures ? (0, time.GetUtcNow().Add(LockDuration)) : (s.Failures + 1, s.LockedUntil));
+        _ => (1, DateTimeOffset.MinValue, 0),
+        (_, s) => s.Failures + 1 >= MaxFailures ? (0, time.GetUtcNow().Add(LockDuration(s.Locks)), s.Locks + 1) : (s.Failures + 1, s.LockedUntil, s.Locks));
 
     public void Reset(string key) => _state.TryRemove(key, out _);
 }

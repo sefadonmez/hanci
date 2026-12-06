@@ -584,11 +584,12 @@
 
                         <StackPanel Style="{StaticResource Toolbar}" Margin="0,16,0,8">
                             <TextBlock Text="Cihazlar (PC / tablet)" Style="{StaticResource Title}" Margin="0,0,16,0"/>
+                            <TextBlock Text="Yeni cihaz, siz onaylayana kadar giriş yapamaz." Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,16,0"/>
                             <Button Content="Kaydet" Command="{Binding SaveTerminalsCommand}" Style="{StaticResource PrimaryButton}"/>
                         </StackPanel>
                         <DataGrid ItemsSource="{Binding Terminals}" Style="{StaticResource EditGrid}" MinHeight="100">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="Ad" Binding="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
+                                <DataGridTextColumn Header="Ad" Binding="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Width="*" MinWidth="180"/>
                                 <DataGridTemplateColumn Header="Tür" Width="170">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
@@ -606,6 +607,20 @@
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
                                 <DataGridTextColumn Header="Son görülme" Binding="{Binding LastSeenAt, Converter={StaticResource LocalTime}}" IsReadOnly="True" Width="150"/>
+                                <DataGridTemplateColumn Header="Onay" Width="130">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Grid>
+                                                <TextBlock Text="✔ Onaylı" Foreground="#047857" VerticalAlignment="Center" Margin="6,0"
+                                                           Visibility="{Binding Approved, Converter={StaticResource BoolToVis}}"/>
+                                                <Button Content="Onayla" Style="{StaticResource AccentButton}" MinHeight="32" Padding="10,0" Margin="2"
+                                                        ToolTip="Bu cihazı tanıyorsanız onaylayın. Tanımıyorsanız silin."
+                                                        Command="{Binding DataContext.ApproveTerminalCommand, ElementName=Root}" CommandParameter="{Binding}"
+                                                        Visibility="{Binding Approved, Converter={StaticResource InvBoolToVis}}"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
                                 <DataGridCheckBoxColumn Header="Aktif" Binding="{Binding IsActive, UpdateSourceTrigger=PropertyChanged}" Width="60"/>
                                 <DataGridTemplateColumn Width="70">
                                     <DataGridTemplateColumn.CellTemplate>

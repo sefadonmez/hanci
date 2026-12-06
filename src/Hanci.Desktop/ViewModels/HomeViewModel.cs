@@ -81,6 +81,22 @@ public sealed partial class HomeViewModel : PageViewModel
 
     private void OnStockChanged() => ShellViewModel.OnUi(() => _ = LoadStockBannerAsync());
 
+    /// <summary>Onay bekleyen yeni cihaz varsa uyarı (sadece ayar yetkisi olana).</summary>
+    [ObservableProperty] public partial string? DeviceBanner { get; set; }
+
+    [RelayCommand] private Task OpenDevicesAsync() => Admin(AdminViewModel.TabDevices);
+
+    private async Task LoadDeviceBannerAsync()
+    {
+        if (!Session.Can(Permissions.ManageSettings)) return;
+        try
+        {
+            var n = await Api.GetAsync<int>("/api/terminals/pending-count");
+            DeviceBanner = n > 0 ? $"{n} yeni cihaz onay bekliyor  ·  tanıyorsanız onaylamak, tanımıyorsanız silmek için dokunun" : null;
+        }
+        catch (Services.ApiException) { }
+    }
+
     private Task Admin(int tab) => Shell.NavigateAsync(new AdminViewModel(Shell, tab));
 
     [RelayCommand] private Task OpenAsync(HomeTile tile) => tile.Open();
@@ -91,6 +107,7 @@ public sealed partial class HomeViewModel : PageViewModel
         Session.Hub.StockChanged += OnStockChanged;
         await LoadStatsAsync();
         await LoadStockBannerAsync();
+        await LoadDeviceBannerAsync();
         if (Session.Can(Permissions.ManageSettings))
         {
             try

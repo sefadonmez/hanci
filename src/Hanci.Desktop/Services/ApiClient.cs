@@ -25,11 +25,14 @@ public sealed class ApiClient
     public string? BaseUrl { get; private set; }
     public string? Token { get; private set; }
 
-    public void Configure(string baseUrl, Guid? terminalId)
+    /// <param name="deviceKey">Cihaz anahtarı (1.4): onaylı cihaz olduğunu kanıtlar; giriş ve mesai bununla kabul edilir.</param>
+    public void Configure(string baseUrl, Guid? terminalId, string? deviceKey = null)
     {
         BaseUrl = baseUrl.TrimEnd('/');
         _http.DefaultRequestHeaders.Remove(ApiConstants.TerminalHeader);
+        _http.DefaultRequestHeaders.Remove(ApiConstants.DeviceKeyHeader);
         if (terminalId is { } id) _http.DefaultRequestHeaders.Add(ApiConstants.TerminalHeader, id.ToString());
+        if (deviceKey is { Length: > 0 } key) _http.DefaultRequestHeaders.Add(ApiConstants.DeviceKeyHeader, key);
     }
 
     public void SetToken(string? token)
@@ -94,6 +97,8 @@ public sealed class ApiClient
         request.Headers.Authorization = _http.DefaultRequestHeaders.Authorization;
         if (_http.DefaultRequestHeaders.TryGetValues(ApiConstants.TerminalHeader, out var terminal))
             request.Headers.TryAddWithoutValidation(ApiConstants.TerminalHeader, terminal);
+        if (_http.DefaultRequestHeaders.TryGetValues(ApiConstants.DeviceKeyHeader, out var device))
+            request.Headers.TryAddWithoutValidation(ApiConstants.DeviceKeyHeader, device);
         return request;
     }
 

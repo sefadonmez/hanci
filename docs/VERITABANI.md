@@ -36,7 +36,7 @@ Tablo şemasının tam SQL hâli: [schema.sql](schema.sql) (migration'dan otomat
 | `roles` | Admin, Kasiyer, Garson… |
 | `role_permissions` | Rolün yetkileri (iptal, ikram, indirim, rapor, gün sonu…) |
 | `users` | Personel. Hızlı giriş için PIN, yönetim için şifre (ikisi de hash'li) |
-| `terminals` | Bağlı cihazlar: Ana PC, Garson PC, Mutfak ekranı. Her cihazın adisyon yazıcısı |
+| `terminals` | Bağlı cihazlar: Ana PC, Garson PC, Mutfak ekranı. Her cihazın adisyon yazıcısı. `key_hash`: cihaz anahtarının SHA-256 özeti (anahtar sadece cihazda, DPAPI ile şifreli); `approved_at`: yönetici onayı, boşsa o cihazdan giriş yapılamaz *(v1.4)* |
 
 ### 2. Salon ve masalar
 | Tablo | Açıklama |

@@ -2106,6 +2106,10 @@ namespace Hanci.Infrastructure.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateTimeOffset?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("approved_at");
+
                     b.Property<DateTimeOffset?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
@@ -2113,6 +2117,11 @@ namespace Hanci.Infrastructure.Data.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
+
+                    b.Property<string>("KeyHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("key_hash");
 
                     b.Property<DateTimeOffset?>("LastSeenAt")
                         .HasColumnType("timestamp with time zone")
@@ -2134,6 +2143,11 @@ namespace Hanci.Infrastructure.Data.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_terminals");
+
+                    b.HasIndex("KeyHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_terminals_key_hash")
+                        .HasFilter("key_hash IS NOT NULL");
 
                     b.HasIndex("ReceiptPrinterId")
                         .HasDatabaseName("ix_terminals_receipt_printer_id");

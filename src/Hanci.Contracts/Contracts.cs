@@ -25,6 +25,8 @@ public static class ApiConstants
     public const int DiscoveryPort = 5081;
     public const string DiscoveryRequest = "HANCI_DISCOVER_V1";
     public const string TerminalHeader = "X-Hanci-Terminal";
+    /// <summary>Cihaz anahtarı (1.4): onaylı cihaz olduğunu kanıtlar. Giriş ve mesai PIN'i sadece onaylı cihazdan kabul edilir.</summary>
+    public const string DeviceKeyHeader = "X-Hanci-Device";
     public const string HubPath = "/hubs/pos";
 }
 
@@ -47,8 +49,10 @@ public static class HubEvents
 // ── Bağlantı ve giriş ─────────────────────────────────────────────
 
 public sealed record ServerInfo(string RestaurantName, int Port, string Version);
-public sealed record RegisterTerminalRequest(string Name, TerminalTypeDto Type);
-public sealed record TerminalInfo(Guid Id, string Name, TerminalTypeDto Type);
+/// <summary>DeviceKey: cihazın kayıtlı anahtarı (varsa). TerminalId: 1.4 öncesinden kalan cihaz, anahtarını alırken eski kimliğini kanıtlar.</summary>
+public sealed record RegisterTerminalRequest(string Name, TerminalTypeDto Type, string? DeviceKey = null, Guid? TerminalId = null);
+/// <summary>NewDeviceKey: sadece ilk kayıtta bir kez döner; cihaz saklar. Approved=false: yönetici onayı bekleniyor.</summary>
+public sealed record TerminalInfo(Guid Id, string Name, TerminalTypeDto Type, string? NewDeviceKey = null, bool Approved = true);
 public sealed record StaffTile(Guid Id, string FullName, string RoleName);
 public sealed record LoginRequest(string Pin);
 /// <summary>UsesDefaultPin: kurulumla gelen yönetici PIN'i (1234) hâlâ kullanılıyor.</summary>
@@ -209,7 +213,7 @@ public sealed record AdminCustomer(Guid Id, string Name, string Phone, string? A
     decimal AccountBalance = 0, decimal CreditLimit = 0, decimal LoyaltyPoints = 0, DateTimeOffset? ConsentAt = null);
 /// <summary>ActiveFrom/ActiveTo doluysa saatli liste (happy hour); ActiveDays: bit 0 = Pazartesi, 0 = her gün.</summary>
 public sealed record AdminPriceList(Guid Id, string Name, bool IsDefault, bool IsActive, TimeOnly? ActiveFrom = null, TimeOnly? ActiveTo = null, int ActiveDays = 0);
-public sealed record AdminTerminal(Guid Id, string Name, TerminalTypeDto Type, Guid? ReceiptPrinterId, DateTimeOffset? LastSeenAt, bool IsActive);
+public sealed record AdminTerminal(Guid Id, string Name, TerminalTypeDto Type, Guid? ReceiptPrinterId, DateTimeOffset? LastSeenAt, bool IsActive, bool Approved = true);
 
 /// <summary>Restoran ayarları. Anahtarlar: <see cref="SettingKeys"/>.</summary>
 public sealed record SettingsDto(IReadOnlyDictionary<string, string> Values);

@@ -227,8 +227,11 @@ public sealed class PatronService(IServiceScopeFactory scopes, SettingsService s
         SyncFirewall();
     }
 
-    public PatronSettingsDto GetSettings() => new(_enabled, _hash is not null, Port, TailscaleAddresses(),
-        Environment.MachineName.ToLowerInvariant(), _firewallError, IsLocked);
+    public PatronSettingsDto GetSettings()
+    {
+        var ts = TailscaleCli.Read();
+        return new(_enabled, _hash is not null, Port, TailscaleAddresses(), ts.Name, _firewallError, IsLocked, ts.Funnel);
+    }
 
     public async Task SaveSettingsAsync(SavePatronRequest r, CancellationToken ct)
     {

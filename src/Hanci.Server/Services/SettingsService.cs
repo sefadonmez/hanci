@@ -71,6 +71,13 @@ public sealed class SettingsService(IServiceScopeFactory scopes)
             if (key == SettingKeys.CallerIdKey && value.Length is > 0 and < 12)
                 throw new Infrastructure.BusinessException("Caller ID anahtarı en az 12 karakter olmalı (boş bırakılırsa dışarıdan bildirim kapalıdır).");
 
+            // Yollar: sunucu SYSTEM yetkisiyle çalışır. Ağ paylaşımı (\\bilgisayar\klasör) ve başka program kabul edilmez:
+            // yoksa yönetici PIN'ini ele geçiren biri yedeği başka bilgisayara gönderebilir ya da kendi programını çalıştırabilirdi.
+            if (key == SettingKeys.PgDumpPath && value.Length > 0 && !IsSafePgDump(value))
+                throw new Infrastructure.BusinessException("pg_dump yolu bu bilgisayardaki pg_dump.exe dosyası olmalı (örn. C:\\Program Files\\Hanci\\pgsql\\bin\\pg_dump.exe).");
+            if (key is SettingKeys.BackupFolder or SettingKeys.BackupCopyFolder && (value.Length > 0 || key == SettingKeys.BackupFolder) && !IsLocalFolder(value))
+                throw new Infrastructure.BusinessException("Yedek klasörü bu bilgisayarda bir klasör olmalı (örn. D:\\Yedek veya USB bellek E:\\Hanci). Ağ klasörü kabul edilmez.");
+
             var existing = await db.Settings.FindAsync([key], ct);
             if (existing is null) db.Settings.Add(new Setting { Key = key, Value = value });
             else existing.Value = value;
@@ -78,4 +85,15 @@ public sealed class SettingsService(IServiceScopeFactory scopes)
         await db.SaveChangesAsync(ct);
         _cache = null;
     }
+
+    /// <summary>Yerel sürücüde mutlak yol (C:\..., E:\...); ağ yolu (\\sunucu\..), aygıt yolu (\\?\..) veya göreli yol değil.</summary>
+    public static bool IsLocalFolder(string path)
+    {
+        var p = path.Trim();
+        return p.Length >= 3 && char.IsAsciiLetter(p[0]) && p[1] == ':' && (p[2] == '\\' || p[2] == '/')
+               && !p.Contains("..") && p.IndexOfAny(Path.GetInvalidPathChars()) < 0;
+    }
+
+    public static bool IsSafePgDump(string path) =>
+        IsLocalFolder(path) && string.Equals(Path.GetFileName(path.Trim()), "pg_dump.exe", StringComparison.OrdinalIgnoreCase);
 }

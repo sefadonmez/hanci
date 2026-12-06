@@ -36,10 +36,11 @@ public sealed partial class AdminViewModel
         PatronHasPassword = s.HasPassword;
         var ip = s.Addresses.FirstOrDefault();
         PatronUrl = ip is null ? null : $"http://{ip}:{s.Port}/patron";
-        PatronAltUrl = ip is null ? null : $"http://{s.MachineName}:{s.Port}/patron";
+        PatronAltUrl = ip is null || s.TailscaleName is null ? null : $"http://{s.TailscaleName}:{s.Port}/patron";
         PatronQr = s.Enabled && PatronUrl is not null ? QrImageOf(PatronUrl) : null;
-        PatronHasError = s.FirewallError is not null || (s.Enabled && ip is null);
-        PatronStatus = s.FirewallError
+        PatronHasError = s.FirewallError is not null || s.TailscaleFunnel || (s.Enabled && ip is null);
+        PatronStatus = (s.TailscaleFunnel ? "DİKKAT: Tailscale Funnel açık, bilgisayarın bir kısmı internete açılmış. Kullanmıyorsanız kapatın: komut isteminde \"tailscale funnel reset\"." : null)
+            ?? s.FirewallError
             ?? (s.Locked ? "Çok fazla hatalı şifre denendi: giriş 15 dakika kilitli. Siz denemediyseniz şifreyi değiştirin." : null)
             ?? (!s.Enabled ? "Kapalı. Patron sayfası için güvenlik duvarında hiçbir kapı açık değil."
                 : ip is null ? "Açık, ama bu bilgisayarda Tailscale bağlı görünmüyor. Tailscale'i kurup giriş yapın."

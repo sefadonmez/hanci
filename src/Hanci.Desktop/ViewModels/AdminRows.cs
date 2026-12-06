@@ -118,14 +118,16 @@ public sealed partial class TerminalRow : EditableRow
     [ObservableProperty] public partial Guid? ReceiptPrinterId { get; set; }
     [ObservableProperty] public partial bool IsActive { get; set; } = true;
     public DateTimeOffset? LastSeenAt { get; set; }
+    /// <summary>Yönetici onayı (1.4). Onaysız cihazdan giriş yapılamaz.</summary>
+    public bool Approved { get; set; } = true;
 
     public static TerminalRow From(AdminTerminal t)
     {
-        var r = new TerminalRow { Id = t.Id, Name = t.Name, Type = t.Type, ReceiptPrinterId = t.ReceiptPrinterId, IsActive = t.IsActive, LastSeenAt = t.LastSeenAt };
+        var r = new TerminalRow { Id = t.Id, Name = t.Name, Type = t.Type, ReceiptPrinterId = t.ReceiptPrinterId, IsActive = t.IsActive, LastSeenAt = t.LastSeenAt, Approved = t.Approved };
         r.MarkClean();
         return r;
     }
-    public AdminTerminal ToDto() => new(Id, Name, Type, ReceiptPrinterId, LastSeenAt, IsActive);
+    public AdminTerminal ToDto() => new(Id, Name, Type, ReceiptPrinterId, LastSeenAt, IsActive, Approved);
 }
 
 public sealed partial class PaymentMethodRow : EditableRow

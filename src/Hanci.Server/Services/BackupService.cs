@@ -24,6 +24,8 @@ public sealed class BackupService(IConfiguration config, SettingsService setting
         try
         {
             var folder = await settings.GetAsync(SettingKeys.BackupFolder, ct);
+            if (!SettingsService.IsLocalFolder(folder))
+                throw new BusinessException($"Yedek klasörü bu bilgisayarda bir klasör olmalı ({folder}). Yönetim > Ayarlar'dan düzeltin.");
             Directory.CreateDirectory(folder);
             var file = Path.Combine(folder, $"hanci-{DateTime.Now:yyyyMMdd-HHmmss}.backup");
             var csb = new NpgsqlConnectionStringBuilder(config.GetConnectionString("Hanci"));
@@ -68,13 +70,14 @@ public sealed class BackupService(IConfiguration config, SettingsService setting
 
     private async Task<string> FindPgDumpAsync(CancellationToken ct)
     {
+        // Önce kurulumla gelen pg_dump; ayardaki yol ancak bu bilgisayardaki bir pg_dump.exe ise kullanılır (SYSTEM yetkisiyle çalışır)
         var configured = await settings.GetAsync(SettingKeys.PgDumpPath, ct);
         string[] candidates =
         [
-            configured,
-            config["Hanci:PgBinFolder"] is { Length: > 0 } bin ? Path.Combine(bin, "pg_dump.exe") : "",
-            Path.Combine(AppContext.BaseDirectory, "pgsql", "bin", "pg_dump.exe"),
             Path.Combine(AppContext.BaseDirectory, "..", "pgsql", "bin", "pg_dump.exe"),
+            Path.Combine(AppContext.BaseDirectory, "pgsql", "bin", "pg_dump.exe"),
+            config["Hanci:PgBinFolder"] is { Length: > 0 } bin ? Path.Combine(bin, "pg_dump.exe") : "",
+            SettingsService.IsSafePgDump(configured) ? configured.Trim() : "",
         ];
         return candidates.FirstOrDefault(c => c.Length > 0 && File.Exists(c))
             ?? throw new BusinessException("pg_dump.exe bulunamadı. Ayarlar > Yedekleme > pg_dump yolu girilmeli.");
@@ -84,13 +87,19 @@ public sealed class BackupService(IConfiguration config, SettingsService setting
     public DateTimeOffset? LastCopyAt { get; private set; }
 
     /// <summary>
-    /// İkinci kopya (USB bellek, başka disk, ağ klasörü): bilgisayarın diski bozulursa yedek de gitmesin.
+    /// İkinci kopya (USB bellek, başka disk): bilgisayarın diski bozulursa yedek de gitmesin. Ağ klasörü kabul edilmez (1.4):
+    /// yedekte tüm veriler var; SYSTEM yetkisiyle başka bilgisayara yazılmasın.
     /// Kopyalanamazsa (USB takılı değil) yedek yine geçerlidir; hata ekranda gösterilir.
     /// </summary>
     private async Task CopyAsync(string file, CancellationToken ct)
     {
         var target = (await settings.GetAsync(SettingKeys.BackupCopyFolder, ct)).Trim();
         if (target.Length == 0) { CopyError = null; return; }
+        if (!SettingsService.IsLocalFolder(target))
+        {
+            CopyError = $"İkinci kopya alınmadı: {target} bu bilgisayarda bir klasör değil. Ağ klasörü yerine USB bellek veya ikinci disk seçin.";
+            return;
+        }
         try
         {
             Directory.CreateDirectory(target);

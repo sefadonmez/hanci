@@ -11,10 +11,11 @@ namespace Hanci.Server.Services;
 /// Mesai: personel giriş ekranında PIN'iyle "Mesai başla / bitir" der.
 /// Programa giriş yapmak gerekmez; mutfak personeli gibi programı kullanmayanlar da mesai tutabilir.
 /// </summary>
-public sealed class ShiftService(HanciDbContext db, CurrentUser current, AuditService audit, LoginThrottle throttle, IHttpContextAccessor http)
+public sealed class ShiftService(HanciDbContext db, CurrentUser current, AuditService audit, LoginThrottle throttle, IHttpContextAccessor http, DeviceGate devices)
 {
     public async Task<ShiftClockResponse> ClockAsync(ShiftClockRequest r, CancellationToken ct)
     {
+        await devices.EnsureApprovedDeviceAsync(http.HttpContext, ct); // onaysız cihazdan PIN denenemez
         var throttleKey = "mesai:" + (http.HttpContext?.Connection.RemoteIpAddress?.ToString() ?? "?");
         throttle.EnsureNotLocked(throttleKey);
         if (string.IsNullOrWhiteSpace(r.Pin) || !SecretHasher.IsValidPin(r.Pin)) throw new BusinessException("PIN 4-6 haneli olmalı.");
