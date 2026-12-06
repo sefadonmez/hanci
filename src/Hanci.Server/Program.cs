@@ -54,6 +54,7 @@ builder.Services.AddSingleton<PrintQueue>();
 builder.Services.AddSingleton<PrinterTransport>();
 builder.Services.AddSingleton<QrMenuService>();
 builder.Services.AddSingleton<PatronService>();
+builder.Services.AddSingleton<TelegramService>();
 builder.Services.AddSingleton<Notifier>();
 builder.Services.AddSingleton<BackupService>();
 builder.Services.AddSingleton<UpdateService>();

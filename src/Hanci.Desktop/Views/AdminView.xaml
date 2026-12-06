@@ -1,4 +1,4 @@
-<UserControl x:Class="Hanci.Desktop.Views.AdminView"
+﻿<UserControl x:Class="Hanci.Desktop.Views.AdminView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:t="clr-namespace:Hanci.Desktop.Themes"
@@ -988,6 +988,82 @@
                             </StackPanel>
                         </Border>
                     </Grid>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="Telegram" Visibility="{Binding CanSettings, Converter={StaticResource BoolToVis}}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="8">
+                    <StackPanel MaxWidth="820" HorizontalAlignment="Left">
+                        <TextBlock Text="Telegram: Gün Sonu Mesajı" Style="{StaticResource Title}"/>
+                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" TextTrimming="None"
+                                   Text="Gün kapanınca satış, ödemeler, iptal-ikram-indirim, kasadan çıkışlar, kasa farkı ve en çok satanlar Telegram'ınıza mesaj olarak gelir."/>
+
+                        <Border Background="#ECFDF5" BorderBrush="#A7F3D0" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,10,0,0">
+                            <TextBlock TextWrapping="Wrap" TextTrimming="None" LineHeight="21"
+                                       Text="Güvenlik: Hancı Telegram'a yalnızca mesaj gönderir; Telegram'dan komut almaz ve bilgisayara dışarıdan bağlantı açmaz. Bot anahtarı sadece bu Ana PC'de, Windows şifrelemesiyle saklanır ve hiçbir ekranda gösterilmez. Not: mesajlar Telegram'ın sunucularından geçer; satış rakamlarınızı orada istemiyorsanız bu özelliği açmayın."/>
+                        </Border>
+
+                        <Expander Header="Nasıl kurulur? (bir kerelik, 5 dakika)" Margin="0,10,0,4">
+                            <TextBlock TextWrapping="Wrap" TextTrimming="None" Margin="8,6,0,0" LineHeight="22"
+                                       Text="1. Telegram'da @BotFather'ı açın, /newbot yazın, bota bir ad ve kullanıcı adı verin (örn. lokantam_rapor_bot).&#x0a;2. BotFather'ın verdiği anahtarı (123456789:ABC... biçiminde) aşağıdaki kutuya yapıştırıp Kaydet'e basın.&#x0a;3. Telegram'da kendi botunuzu açıp &quot;Başlat&quot;a basın. Ortağınız da almak istiyorsa o da başlatsın.&#x0a;4. Burada &quot;Alıcıları Bul&quot;a basın; tanımadığınız biri listede varsa &quot;Kaldır&quot; deyin.&#x0a;5. &quot;Gün sonu mesajı gönder&quot; kutusunu işaretleyip Kaydet'e, sonra &quot;Deneme Mesajı&quot;na basın.&#x0a;&#x0a;Anahtarı kimseyle paylaşmayın. Ele geçerse BotFather'da /revoke ile iptal edip yenisini buraya girin."/>
+                        </Expander>
+
+                        <Grid Margin="0,10,0,0">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="220"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Bot anahtarı" FontWeight="SemiBold"/>
+                                <TextBlock Text="{Binding TgTokenStatus}" Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" TextTrimming="None"/>
+                            </StackPanel>
+                            <DockPanel Grid.Column="1" Margin="0,4">
+                                <Button DockPanel.Dock="Right" Content="Anahtarı Sil" Command="{Binding DeleteTelegramTokenCommand}" Margin="8,0,0,0" MinHeight="40"
+                                        Visibility="{Binding TgHasToken, Converter={StaticResource BoolToVis}}"/>
+                                <PasswordBox x:Name="TgTokenBox" PasswordChanged="TgTokenBox_PasswordChanged" VerticalContentAlignment="Center" VerticalAlignment="Center"
+                                             ToolTip="BotFather'ın verdiği anahtarı yapıştırın. Boş bırakırsanız kayıtlı anahtar değişmez."/>
+                            </DockPanel>
+                            <StackPanel Grid.Row="1" Margin="0,10,0,0">
+                                <TextBlock Text="Alıcılar" FontWeight="SemiBold"/>
+                                <TextBlock Text="En fazla 10" Style="{StaticResource Muted}" FontSize="12"/>
+                            </StackPanel>
+                            <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,10,0,0">
+                                <TextBlock Text="Henüz alıcı yok. Botu Telegram'da başlatıp &quot;Alıcıları Bul&quot;a basın." Style="{StaticResource Muted}" TextWrapping="Wrap" TextTrimming="None"
+                                           Visibility="{Binding TgChats.Count, Converter={StaticResource NoValueToVis}}"/>
+                                <ItemsControl ItemsSource="{Binding TgChats}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border BorderBrush="#E7E1D8" BorderThickness="0,0,0,1" Padding="0,6">
+                                                <DockPanel>
+                                                    <Button DockPanel.Dock="Right" Content="Kaldır" MinHeight="34" Padding="12,0"
+                                                            Command="{Binding DataContext.RemoveTelegramChatCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                            CommandParameter="{Binding}"/>
+                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="{Binding Id, StringFormat='  ({0})'}" Style="{StaticResource Muted}" VerticalAlignment="Center"/>
+                                                </DockPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Button Content="Alıcıları Bul" Command="{Binding FindTelegramChatsCommand}" HorizontalAlignment="Left" MinWidth="160" Margin="0,8,0,0"
+                                        ToolTip="Botunuza mesaj atan kişileri listeler (önce anahtarı kaydedin)"/>
+                            </StackPanel>
+                            <CheckBox Grid.Row="2" Grid.Column="1" IsChecked="{Binding TgEnabled}" Margin="0,12,0,8">
+                                <TextBlock TextWrapping="Wrap" Text="Gün kapanınca özet mesajı gönder"/>
+                            </CheckBox>
+                        </Grid>
+
+                        <WrapPanel Margin="0,8,0,0">
+                            <Button Content="Kaydet" Command="{Binding SaveTelegramCommand}" Style="{StaticResource PrimaryButton}" MinWidth="160" Margin="0,0,8,8"/>
+                            <Button Content="Deneme Mesajı" Command="{Binding TestTelegramCommand}" Style="{StaticResource AccentButton}" MinWidth="160" Margin="0,0,8,8"/>
+                        </WrapPanel>
+                        <TextBlock Text="{Binding TgStatus}" TextWrapping="Wrap" TextTrimming="None" FontWeight="SemiBold" Margin="0,4,0,0">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding TgHasError}" Value="True"><Setter Property="Foreground" Value="{StaticResource DangerBrush}"/></DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
                 </ScrollViewer>
             </TabItem>
         </TabControl>

@@ -1,4 +1,4 @@
-using Hanci.Contracts;
+﻿using Hanci.Contracts;
 using Hanci.Domain;
 using Hanci.Domain.Entities;
 using Hanci.Infrastructure.Data;
@@ -157,9 +157,10 @@ public static class Endpoints
         cash.MapPost("/movements", async (CashMovementRequest r, CashService s, CancellationToken ct) => { await s.AddMovementAsync(r, ct); return Results.NoContent(); });
         cash.MapGet("/movements", (CashService s, CancellationToken ct) => s.TodayMovementsAsync(ct));
         cash.MapPost("/drawer", async (CashService s, ReceiptPrinter p, CancellationToken ct) => { await s.OpenDrawerAsync(p, ct); return Results.NoContent(); });
-        cash.MapPost("/close-day", async (CashService s, UpdateService u, CancellationToken ct) =>
+        cash.MapPost("/close-day", async (CashService s, UpdateService u, TelegramService tg, CancellationToken ct) =>
         {
             var report = await s.CloseDayAsync(ct);
+            tg.DayClosed(report); // açıksa gün sonu özeti Telegram'a (arka planda; hata günü kapatmayı engellemez)
             u.OnDayClosed(); // "gün sonunda güncelle" seçildiyse
             return report;
         });
@@ -266,6 +267,17 @@ public static class Endpoints
         });
         settings.MapPost("/qr-menu/publish", (QrMenuService s, CancellationToken ct) => s.PublishAsync(true, ct));
         settings.MapGet("/qr-menu/html", async (QrMenuService s, CancellationToken ct) => new QrMenuHtmlDto(await s.BuildHtmlAsync(ct)));
+        settings.MapGet("/telegram", (TelegramService s, CancellationToken ct) => s.GetSettingsAsync(ct));
+        settings.MapPost("/telegram", async (SaveTelegramRequest r, TelegramService s, AuditService audit, HanciDbContext db, CancellationToken ct) =>
+        {
+            await s.SaveSettingsAsync(r, ct);
+            // Anahtarın kendisi denetim kaydına yazılmaz
+            audit.Log("Telegram.Saved", "Setting", null, new { r.Enabled, Recipients = r.Chats.Count, Token = r.Token is null ? "değişmedi" : r.Token.Length == 0 ? "silindi" : "yenilendi" });
+            await db.SaveChangesAsync(ct);
+            return await s.GetSettingsAsync(ct);
+        });
+        settings.MapPost("/telegram/find-chats", (TelegramService s, CancellationToken ct) => s.FindChatsAsync(ct));
+        settings.MapPost("/telegram/test", async (TelegramService s, CancellationToken ct) => new MessageDto(await s.SendTestAsync(ct)));
         settings.MapGet("/patron", (PatronService s) => s.GetSettings());
         settings.MapPost("/patron", async (SavePatronRequest r, PatronService s, CancellationToken ct) =>
         {

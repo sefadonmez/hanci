@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Windows.Controls;
 using System.Windows.Data;
 
@@ -81,12 +81,18 @@ public partial class AdminView : UserControl
         // GitHub anahtarı: PasswordBox bağlanamaz; değeri sadece görünüm modeline iletilir, kayıttan sonra kutu temizlenir
         DataContextChanged += (_, e) =>
         {
-            if (e.OldValue is ViewModels.AdminViewModel old) { old.QrTokenCleared -= ClearQrToken; old.PatronPasswordCleared -= ClearPatronPassword; }
-            if (e.NewValue is ViewModels.AdminViewModel vm) { vm.QrTokenCleared += ClearQrToken; vm.PatronPasswordCleared += ClearPatronPassword; }
+            if (e.OldValue is ViewModels.AdminViewModel old) { old.QrTokenCleared -= ClearQrToken; old.PatronPasswordCleared -= ClearPatronPassword; old.TgTokenCleared -= ClearTgToken; }
+            if (e.NewValue is ViewModels.AdminViewModel vm) { vm.QrTokenCleared += ClearQrToken; vm.PatronPasswordCleared += ClearPatronPassword; vm.TgTokenCleared += ClearTgToken; }
         };
     }
 
     private void ClearQrToken() => QrTokenBox.Clear();
+    private void ClearTgToken() => TgTokenBox.Clear();
+
+    private void TgTokenBox_PasswordChanged(object sender, System.Windows.RoutedEventArgs e)
+    {
+        if (DataContext is ViewModels.AdminViewModel vm) vm.TgNewToken = TgTokenBox.Password;
+    }
     private void ClearPatronPassword() { PatronPasswordBox.Clear(); PatronPasswordBox2.Clear(); }
 
     private void PatronPasswordBox_PasswordChanged(object sender, System.Windows.RoutedEventArgs e)
