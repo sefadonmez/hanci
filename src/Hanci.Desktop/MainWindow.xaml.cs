@@ -16,6 +16,40 @@ public partial class MainWindow : Window
         InitializeComponent();
         _clock.Tick += (_, _) => (DataContext as ShellViewModel)?.Tick();
         _clock.Start();
+        // Bu bilgisayarın seçimi (tam ekran / pencere) pencere açılmadan uygulanır: titreme olmasın
+        SourceInitialized += (_, _) => ApplyFullScreen(DataContext is ShellViewModel s ? !s.Session.Config.Windowed : true, save: false);
+    }
+
+    private bool IsFullScreen => WindowStyle == WindowStyle.None;
+
+    /// <summary>
+    /// Tam ekran: çerçevesiz ve büyütülmüş pencere görev çubuğunu da kaplar. Pencere: normal başlık çubuğuyla, ekranı doldurur.
+    /// (Çerçeve değişince Windows büyütülmüş boyutu yeniden hesaplasın diye önce Normal'e alınır.)
+    /// </summary>
+    private void ApplyFullScreen(bool on, bool save = true)
+    {
+        WindowState = WindowState.Normal;
+        WindowStyle = on ? WindowStyle.None : WindowStyle.SingleBorderWindow;
+        ResizeMode = on ? ResizeMode.NoResize : ResizeMode.CanResize;
+        WindowState = WindowState.Maximized;
+        FullScreenButton.Content = on ? "\uE73F" : "\uE740";
+        FullScreenButton.ToolTip = on ? "Pencere görünümüne geç (F11)" : "Tam ekran (F11)";
+        if (save && DataContext is ShellViewModel shell)
+        {
+            shell.Session.Config.Windowed = !on;
+            shell.Session.Config.Save();
+        }
+    }
+
+    private void OnMinimize(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+    private void OnToggleFullScreen(object sender, RoutedEventArgs e) => ApplyFullScreen(!IsFullScreen);
+
+    private async void OnCloseClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is ShellViewModel shell && !await shell.ConfirmAsync("Hancı'yı Kapat",
+                "Program kapatılsın mı?\n\nAçık hesaplar ve siparişler Ana PC'de kayıtlı kalır; programı tekrar açınca kaldığınız yerden devam edersiniz.")) return;
+        Close();
     }
 
     /// <summary>
@@ -24,6 +58,12 @@ public partial class MainWindow : Window
     /// </summary>
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (e.Key == Key.F11)
+        {
+            ApplyFullScreen(!IsFullScreen);
+            e.Handled = true;
+            return;
+        }
         if (DataContext is not ShellViewModel shell || shell.IsBusy) return;
         object? target = shell.Dialogs.Count > 0 ? shell.Dialogs[^1] : shell.CurrentPage;
 

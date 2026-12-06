@@ -30,6 +30,9 @@ public sealed class LocalConfig
     public void SetDeviceKey(string key) => DeviceKeyProtected = Convert.ToBase64String(System.Security.Cryptography.ProtectedData.Protect(
         System.Text.Encoding.UTF8.GetBytes(key), KeyEntropy, System.Security.Cryptography.DataProtectionScope.LocalMachine));
 
+    /// <summary>false (varsayılan): program tam ekran açılır, görev çubuğu da kapanır. true: normal pencere.</summary>
+    public bool Windowed { get; set; }
+
     // Müşteri ekranı (ikinci monitör): bu bilgisayara özel
     public bool CustomerDisplayEnabled { get; set; }
     /// <summary>Windows ekran adı, örn. "\\.\DISPLAY2". Bulunamazsa ana ekran dışındaki ilk ekran kullanılır.</summary>
