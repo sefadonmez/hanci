@@ -1,0 +1,8 @@
+﻿• Yedek Koruma (Yönetim > Yedek Koruma): fidye yazılımı bilgisayardaki her şeyi, takılı USB diskler dahil, şifreleyebilir. Hancı artık her gece aldığı yedeği Ana PC'nin silemediği yerlere de gönderir ve oralardan hiçbir dosyayı silmez.
+• Yedek parolası: dışarı giden her yedek bu parolayla şifrelenir; dosya çalınsa bile açılamaz. Parolayı kâğıda yazıp Ana PC'den ayrı saklayın: Ana PC giderse yedeği açmanın tek yolu odur.
+• NAS: yedek SFTP ile NAS'a gönderilir. "Bağlantıyı Test Et" NAS hesabının dosya silip silemediğini söyler; Hancı için silme izni olmayan bir kullanıcı açın ve NAS'ta anlık görüntüyü (snapshot) açın. Synology / QNAP kurulum adımları sekmede yazılı.
+• Bulut klasörü: OneDrive, Google Drive, Yandex Disk veya Dropbox klasörü "Klasörleri Bul" ile seçilir. Hancı'da hiçbir bulut şifresi saklanmaz.
+• USB / ikinci disk: kopya artık şifreli gider (yedek parolası belirlendiyse). Hep aynı disk takılı kalırsa Hancı uyarır: iki diski haftada bir değiştirin.
+• Yedekten geri yükleme: bilgisayar bozulduysa veya yeni bilgisayara geçiyorsanız Hancı'yı kurup yedeği seçin. Önce dosya kontrol edilir ve şu anki verinin güvenlik yedeği alınır; geri yükleme başarısız olursa veriler o hâline döner.
+• Yedek koruma ayarları ve geri yükleme sadece Ana PC'nin başından yapılabilir.
+• Güvenlik kontrolüne yedek şifreleme, dış kopyalar ve fidye yazılımına karşı koruma maddeleri eklendi.
