@@ -125,6 +125,23 @@ Güvenlik:
   Sunucu ayrıca isteğin Tailscale'den geldiğini kendisi de denetler: restoranın Wi-Fi'sindeki cihazlar (müşteriler dahil) sayfayı göremez.
 - 5 hatalı şifrede giriş 15 dakika kilitlenir; denemeler işlem kaydına yazılır. Şifre değişince açık oturumlar kapanır.
 - Tailscale hesabınızda iki adımlı doğrulamayı açın ve Tailscale **Funnel**'ı kullanmayın (Funnel bilgisayarı internete açar).
+## Telegram gün sonu mesajı
+
+Gün kapanınca satış, ödemeler, iptal / ikram / indirim, kasadan çıkışlar, kasa farkı ve en çok satanlar Telegram'a gelir.
+
+1. Telegram'da **@BotFather**'a `/newbot` yazıp bir bot oluşturun; verdiği anahtarı Yönetim > **Telegram**'a yapıştırıp kaydedin.
+2. Kendi botunuzu Telegram'da açıp **Başlat**'a basın, Hancı'da **Alıcıları Bul**'a basın.
+3. "Gün kapanınca özet mesajı gönder"i işaretleyip kaydedin, **Deneme Mesajı** ile deneyin.
+
+Hancı Telegram'a yalnızca mesaj gönderir; Telegram'dan komut almaz ve dışarıdan bağlantı kabul etmez.
+Bot anahtarı yalnızca Ana PC'de Windows şifrelemesiyle (DPAPI) saklanır, hiçbir ekrana ve işlem kaydına yazılmaz.
+Mesajlar Telegram'ın sunucularından geçer; satış rakamlarınızı orada istemiyorsanız özelliği açmayın.
+
+## Güvenlik kontrolü
+
+Yönetim > **Güvenlik** > **Kontrol Et**: ilk kurulum PIN'i ve kolay PIN'ler, yönetici sayısı, hatalı giriş denemeleri, yedek ve ikinci kopyası,
+Windows güvenlik duvarı, Uzak Masaüstü, veritabanının ağa açık olup olmadığı, Hancı sürümü, patron sayfası ve Telegram.
+Kontrol sadece bakar; hiçbir ayarı kendiliğinden değiştirmez. Her bulgu için ne yapılacağı yazılır.
 ## Mutfak ekranı
 
 Yönetim > Yazıcı ve Cihazlar'da hazırlık yerinin **Mutfak ekranı** kutusunu işaretleyin. Yazıcı seçilmezse fişler sadece ekrana gider.

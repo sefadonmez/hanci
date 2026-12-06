@@ -76,6 +76,7 @@ builder.Services.AddScoped<KitchenService>();
 builder.Services.AddScoped<ReservationService>();
 builder.Services.AddScoped<ShiftService>();
 builder.Services.AddScoped<StockService>();
+builder.Services.AddScoped<SecurityCheckService>();
 builder.Services.AddHostedService<PrintWorker>();
 builder.Services.AddHostedService<BackupWorker>();
 builder.Services.AddHostedService<DiscoveryWorker>();

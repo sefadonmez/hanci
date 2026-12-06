@@ -278,6 +278,8 @@ public static class Endpoints
         });
         settings.MapPost("/telegram/find-chats", (TelegramService s, CancellationToken ct) => s.FindChatsAsync(ct));
         settings.MapPost("/telegram/test", async (TelegramService s, CancellationToken ct) => new MessageDto(await s.SendTestAsync(ct)));
+        // Güvenlik kontrolü: sadece okur, hiçbir ayarı değiştirmez
+        settings.MapGet("/security-check", (SecurityCheckService s, CancellationToken ct) => s.RunAsync(ct));
         settings.MapGet("/patron", (PatronService s) => s.GetSettings());
         settings.MapPost("/patron", async (SavePatronRequest r, PatronService s, CancellationToken ct) =>
         {
