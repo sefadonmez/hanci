@@ -167,6 +167,7 @@ public static class ServerSetup
         }
         Run(log, "netsh.exe", ["advfirewall", "firewall", "delete", "rule", $"name={FirewallTcpRule}"], allowFail: true, quiet: true);
         Run(log, "netsh.exe", ["advfirewall", "firewall", "delete", "rule", $"name={FirewallUdpRule}"], allowFail: true, quiet: true);
+        Run(log, "netsh.exe", ["advfirewall", "firewall", "delete", "rule", $"name={Services.PatronService.FirewallRule}"], allowFail: true, quiet: true);
         log($"Servisler kaldırıldı. Veriler ve yedekler silinmedi: {DataRoot}");
     }
 

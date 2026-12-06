@@ -31,7 +31,13 @@ if (!builder.Environment.IsDevelopment())
     builder.Configuration.AddJsonFile(ServerSetup.ConfigFile, optional: true, reloadOnChange: false);
 
 var port = builder.Configuration.GetValue("Hanci:Port", ApiConstants.DefaultPort);
-builder.WebHost.ConfigureKestrel(k => k.ListenAnyIP(port));
+// Patron sayfası ayrı portta (ana port + 2). Güvenlik duvarı bu portu ancak patron sayfası açılınca ve yalnızca Tailscale'e açar.
+var patronPort = PatronService.PortFor(builder.Configuration);
+builder.WebHost.ConfigureKestrel(k =>
+{
+    k.ListenAnyIP(port);
+    k.ListenAnyIP(patronPort);
+});
 
 var connectionString = builder.Configuration.GetConnectionString("Hanci")
     ?? throw new InvalidOperationException("appsettings.json içinde ConnectionStrings:Hanci tanımlı değil.");
@@ -47,6 +53,7 @@ builder.Services.AddSingleton<SettingsService>();
 builder.Services.AddSingleton<PrintQueue>();
 builder.Services.AddSingleton<PrinterTransport>();
 builder.Services.AddSingleton<QrMenuService>();
+builder.Services.AddSingleton<PatronService>();
 builder.Services.AddSingleton<Notifier>();
 builder.Services.AddSingleton<BackupService>();
 builder.Services.AddSingleton<UpdateService>();
@@ -116,7 +123,10 @@ await using (var scope = app.Services.CreateAsyncScope())
     await db.Database.MigrateAsync();
     await scope.ServiceProvider.GetRequiredService<Seeder>().SeedBaseAsync(CancellationToken.None);
 }
+var patron = app.Services.GetRequiredService<PatronService>();
+await patron.LoadAsync(CancellationToken.None);
 
+app.UsePatronGate(patron);
 app.UseMiddleware<ErrorMiddleware>();
 // Güncelleme kurulurken (yedek alındıktan sonra) yeni kayıt yazılmasın: yazılırsa geri dönüşte kaybolurdu.
 var updates = app.Services.GetRequiredService<UpdateService>();
@@ -129,6 +139,7 @@ app.Use(async (ctx, next) =>
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapHanciApi();
+app.MapPatron();
 app.MapHub<PosHub>(ApiConstants.HubPath);
 
 app.Logger.LogInformation("Hancı sunucusu {Port} portunda çalışıyor.", port);

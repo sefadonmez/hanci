@@ -110,6 +110,21 @@ GitHub kullanmak istemezseniz **Sayfayı Dosyaya Kaydet** ile sayfayı alıp ist
 Kasaya ikinci bir monitör bağlayın (Windows'ta "Ekranları genişlet"), Yönetim > Yazıcı ve Cihazlar > **Müşteri Ekranı**'nı açın.
 Adisyon veya ödeme ekranı açıkken müşteri ürünleri, toplamı ve para üstünü görür; boştayken restoran adı / logo ve kampanya yazısı gösterilir. Ayar o bilgisayara özeldir.
 
+## Patron sayfası
+
+Telefondan günün özeti: satış, açık hesaplar, ödemeler, iptal / ikram / indirim, kasadan çıkışlar, en çok satanlar, son 7 gün.
+Sayfa salt-okunurdur; buradan hiçbir kayıt değiştirilemez.
+
+1. Ana PC'ye ve telefona [Tailscale](https://tailscale.com) kurun, ikisinde de aynı hesapla giriş yapın.
+2. Yönetim > **Patron Sayfası**'nda şifre belirleyin (en az 8 karakter) ve sayfayı açın.
+3. Telefonda Tailscale açıkken ekrandaki QR kodu okutun (http://100.x.y.z:5082/patron).
+
+Güvenlik:
+- Modemde port açılmaz, bilgisayar internete açılmaz. Sayfa ayrı bir porttadır (ana port + 2) ve o portta sayfadan başka hiçbir şey yoktur.
+- Sayfa açılınca güvenlik duvarına **yalnızca Tailscale adreslerinden** (100.64.0.0/10) izin veren bir kural eklenir; kapatınca kural silinir.
+  Sunucu ayrıca isteğin Tailscale'den geldiğini kendisi de denetler: restoranın Wi-Fi'sindeki cihazlar (müşteriler dahil) sayfayı göremez.
+- 5 hatalı şifrede giriş 15 dakika kilitlenir; denemeler işlem kaydına yazılır. Şifre değişince açık oturumlar kapanır.
+- Tailscale hesabınızda iki adımlı doğrulamayı açın ve Tailscale **Funnel**'ı kullanmayın (Funnel bilgisayarı internete açar).
 ## Mutfak ekranı
 
 Yönetim > Yazıcı ve Cihazlar'da hazırlık yerinin **Mutfak ekranı** kutusunu işaretleyin. Yazıcı seçilmezse fişler sadece ekrana gider.

@@ -918,6 +918,78 @@
                     </Grid>
                 </ScrollViewer>
             </TabItem>
+            <TabItem Header="Patron Sayfası" Visibility="{Binding CanSettings, Converter={StaticResource BoolToVis}}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="8">
+                    <Grid MaxWidth="1100" HorizontalAlignment="Left">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="320"/></Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,0,24,0">
+                            <TextBlock Text="Patron Sayfası" Style="{StaticResource Title}"/>
+                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" TextTrimming="None"
+                                       Text="Restorana gelmeden telefondan bakın: bugünkü satış, açık hesaplar, ödemeler, iptal-ikram-indirim, kasadan çıkışlar, en çok satanlar ve son 7 gün. Sayfa sadece görüntüler; buradan hiçbir şey değiştirilemez."/>
+
+                            <Border Background="#ECFDF5" BorderBrush="#A7F3D0" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,10,0,0">
+                                <TextBlock TextWrapping="Wrap" TextTrimming="None" LineHeight="21"
+                                           Text="Güvenlik: Bu bilgisayar internete açılmaz, modemde port açılmaz. Sayfaya yalnızca Tailscale ile, sizin hesabınıza bağlı cihazlardan ulaşılır; Tailscale bağlantıyı uçtan uca şifreler. Restoranın Wi-Fi'sindeki başka telefonlar (müşteriler dahil) sayfayı göremez. Sayfa kapalıyken güvenlik duvarında hiçbir kapı açık değildir."/>
+                            </Border>
+
+                            <Expander Header="Nasıl kurulur? (bir kerelik, 10 dakika)" Margin="0,10,0,4">
+                                <TextBlock TextWrapping="Wrap" TextTrimming="None" Margin="8,6,0,0" LineHeight="22"
+                                           Text="1. tailscale.com adresinden Tailscale'i bu Ana PC'ye kurun ve ücretsiz hesabınızla giriş yapın.&#x0a;2. Telefonunuza Tailscale uygulamasını kurun ve AYNI hesapla giriş yapın.&#x0a;3. Aşağıda bir patron şifresi belirleyin (en az 8 karakter, harf ve rakam), &quot;Patron sayfası açık&quot; kutusunu işaretleyip Kaydet'e basın.&#x0a;4. Telefonda Tailscale açıkken sağdaki QR kodu okutun ya da adresi tarayıcıya yazın.&#x0a;&#x0a;Önemli:&#x0a;• Tailscale hesabınızda iki adımlı doğrulamayı açın (hesabı ele geçiren, cihazlarınıza da ulaşır).&#x0a;• Tailscale'in &quot;Funnel&quot; özelliğini AÇMAYIN: o özellik bilgisayarı internete açar.&#x0a;• Tailscale hesabınıza sadece kendi cihazlarınızı ekleyin. Kaybolan telefonu Tailscale yönetim sayfasından silin.&#x0a;• 5 hatalı şifre denemesinde giriş 15 dakika kilitlenir; denemeler işlem kaydına yazılır."/>
+                            </Expander>
+
+                            <Grid Margin="0,10,0,0">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="220"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="Patron şifresi" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{Binding PatronPasswordStatus}" Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" TextTrimming="None"/>
+                                </StackPanel>
+                                <PasswordBox x:Name="PatronPasswordBox" Grid.Column="1" PasswordChanged="PatronPasswordBox_PasswordChanged" Margin="0,4"
+                                             VerticalContentAlignment="Center" ToolTip="Yeni şifre. Boş bırakırsanız kayıtlı şifre değişmez."/>
+                                <TextBlock Grid.Row="1" Text="Şifre (tekrar)" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <PasswordBox x:Name="PatronPasswordBox2" Grid.Row="1" Grid.Column="1" PasswordChanged="PatronPasswordBox_PasswordChanged" Margin="0,4"
+                                             VerticalContentAlignment="Center"/>
+                                <CheckBox Grid.Row="2" Grid.Column="1" IsChecked="{Binding PatronEnabled}" Margin="0,8">
+                                    <TextBlock TextWrapping="Wrap" Text="Patron sayfası açık (sadece Tailscale üzerinden)"/>
+                                </CheckBox>
+                            </Grid>
+
+                            <WrapPanel Margin="0,8,0,0">
+                                <Button Content="Kaydet" Command="{Binding SavePatronCommand}" Style="{StaticResource PrimaryButton}" MinWidth="160" Margin="0,0,8,8"/>
+                                <Button Content="Durumu Yenile" Command="{Binding RefreshPatronCommand}" MinWidth="160" Margin="0,0,8,8"
+                                        ToolTip="Tailscale'i yeni kurduysanız adres burada görünür"/>
+                            </WrapPanel>
+                            <TextBlock Text="{Binding PatronStatus}" TextWrapping="Wrap" TextTrimming="None" FontWeight="SemiBold" Margin="0,4,0,0">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding PatronHasError}" Value="True"><Setter Property="Foreground" Value="{StaticResource DangerBrush}"/></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </StackPanel>
+
+                        <Border Grid.Column="1" Style="{StaticResource Card}" VerticalAlignment="Top" Padding="16">
+                            <StackPanel>
+                                <TextBlock Text="Telefonda açın" FontWeight="SemiBold" FontSize="16" HorizontalAlignment="Center"/>
+                                <Border Width="240" Height="240" Margin="0,10" Background="White">
+                                    <Grid>
+                                        <Image Source="{Binding PatronQr}" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+                                        <TextBlock Text="Sayfa açılıp Tailscale bağlanınca QR kod burada görünür" Style="{StaticResource Muted}" TextWrapping="Wrap" TextTrimming="None"
+                                                   TextAlignment="Center" VerticalAlignment="Center" Margin="16"
+                                                   Visibility="{Binding PatronQr, Converter={StaticResource NoValueToVis}}"/>
+                                    </Grid>
+                                </Border>
+                                <TextBox Text="{Binding PatronUrl, Mode=OneWay}" IsReadOnly="True" HorizontalContentAlignment="Center"
+                                         Visibility="{Binding PatronUrl, Converter={StaticResource HasValueToVis}}"/>
+                                <TextBlock Text="{Binding PatronAltUrl, StringFormat='ya da {0}'}" Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" TextTrimming="None"
+                                           HorizontalAlignment="Center" Margin="0,6,0,0" Visibility="{Binding PatronAltUrl, Converter={StaticResource HasValueToVis}}"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </ScrollViewer>
+            </TabItem>
         </TabControl>
     </DockPanel>
 </UserControl>

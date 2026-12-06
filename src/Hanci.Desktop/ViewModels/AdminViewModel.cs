@@ -8,7 +8,7 @@ namespace Hanci.Desktop.ViewModels;
 /// <summary>Yönetim: menü, salon, personel, yazıcı/cihaz, ödeme tipleri, ayarlar. Her sekme kendi listesini yükler ve kaydeder.</summary>
 public sealed partial class AdminViewModel(ShellViewModel shell, int initialTab = 0) : PageViewModel(shell)
 {
-    // Sekme sırası: 0 Kategoriler, 1 Ürünler, 2 Seçenekler, 3 Salon ve Masalar, 4 Personel, 5 Yazıcı ve Cihazlar, 6 Ödeme ve Fiyat, 7 Müşteriler, 8 Ayarlar, 9 QR Menü
+    // Sekme sırası: 0 Kategoriler, 1 Ürünler, 2 Seçenekler, 3 Salon ve Masalar, 4 Personel, 5 Yazıcı ve Cihazlar, 6 Ödeme ve Fiyat, 7 Müşteriler, 8 Ayarlar, 9 QR Menü, 10 Patron Sayfası
     public const int TabProducts = 1, TabAreas = 3, TabUsers = 4, TabDevices = 5, TabPayments = 6, TabCustomers = 7, TabSettings = 8;
     [ObservableProperty] public partial int SelectedTab { get; set; } = initialTab;
 
@@ -102,6 +102,7 @@ public sealed partial class AdminViewModel(ShellViewModel shell, int initialTab 
             OnPropertyChanged(nameof(AreaTables));
             await LoadSettingsAsync();
             await LoadQrMenuAsync();
+            await LoadPatronAsync();
             LoadCustomerDisplay();
             await LoadCustomersAsync();
         }

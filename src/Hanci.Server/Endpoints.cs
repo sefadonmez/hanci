@@ -266,6 +266,12 @@ public static class Endpoints
         });
         settings.MapPost("/qr-menu/publish", (QrMenuService s, CancellationToken ct) => s.PublishAsync(true, ct));
         settings.MapGet("/qr-menu/html", async (QrMenuService s, CancellationToken ct) => new QrMenuHtmlDto(await s.BuildHtmlAsync(ct)));
+        settings.MapGet("/patron", (PatronService s) => s.GetSettings());
+        settings.MapPost("/patron", async (SavePatronRequest r, PatronService s, CancellationToken ct) =>
+        {
+            await s.SaveSettingsAsync(r, ct); // şifrenin kendisi denetim kaydına yazılmaz
+            return s.GetSettings();
+        });
         settings.MapGet("/failed-tickets", async (AdminService s, CancellationToken ct) =>
             (await s.FailedTicketsAsync(ct)).Select(t => new { t.Id, t.Station, t.CheckNo, t.CreatedAt, t.Error }));
         settings.MapPost("/tickets/{id:guid}/reprint", async (Guid id, AdminService s, PrintQueue q, CancellationToken ct) =>
